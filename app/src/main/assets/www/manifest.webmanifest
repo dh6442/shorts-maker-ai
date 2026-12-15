@@ -1,0 +1,24 @@
+{
+  "name": "SHORTS MAKER AI",
+  "short_name": "Shorts AI",
+  "description": "AI 쇼츠 기획 및 다국어 대본 제작 스튜디오",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#142a48",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#142a48" />
+  <meta name="description" content="인기 쇼츠 기획부터 다국어 대본 제작까지 돕는 AI 쇼츠 스튜디오" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>SHORTS MAKER AI</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">▶</div><div><strong>SHORTS MAKER AI</strong><small>CREATE · LOCALIZE · GROW</small></div></div>
+    <span class="version">v0.1 DEMO</span>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="eyebrow">ONE CLICK STUDIO</div>
+      <h1>아이디어에서 쇼츠까지,<br><em>한 번에 시작하세요.</em></h1>
+      <p>주제를 고르면 기획안, 4개 언어 대본, 장면 구성과 게시 문구를 한 번에 준비합니다.</p>
+      <div class="hero-stats"><div><b>4</b><span>언어</span></div><div><b>9:16</b><span>세로 영상</span></div><div><b>1-클릭</b><span>제작 흐름</span></div></div>
+    </section>
+
+    <section class="panel setup">
+      <div class="section-head"><div><span class="step">01</span><h2>제작 설정</h2></div><span class="muted">원하는 조건을 선택하세요</span></div>
+      <label for="topic">콘텐츠 주제</label>
+      <select id="topic">
+        <option value="auto">AI가 트렌드 후보를 분석해 주제 제안</option>
+        <option value="facts">세계의 신기한 사실·상식</option>
+        <option value="daily">일상 속 생활 정보</option>
+        <option value="science">과학·기술 이야기</option>
+        <option value="history">역사·미스터리</option>
+        <option value="animals">동물·자연</option>
+        <option value="money">돈·경제·재테크 기초</option>
+        <option value="health">건강·생활습관</option>
+      </select>
+      <label for="keyword">직접 입력할 키워드 <small>(선택)</small></label>
+      <input id="keyword" type="text" placeholder="예: 문어의 심장은 몇 개일까?" />
+      <div class="two-col">
+        <div><label for="duration">영상 길이</label><select id="duration"><option>30초</option><option selected>45초</option><option>60초</option><option>90초</option></select></div>
+        <div><label for="quantity">제작 수량</label><select id="quantity"><option>하루 1개</option><option selected>하루 3개</option><option>하루 5개</option></select></div>
+      </div>
+      <label>제작 언어</label>
+      <div class="language-grid">
+        <label class="check"><input type="checkbox" value="ko" checked><span>🇰🇷 한국어</span></label>
+        <label class="check"><input type="checkbox" value="ja" checked><span>🇯🇵 일본어</span></label>
+        <label class="check"><input type="checkbox" value="es" checked><span>🌎 스페인어</span></label>
+        <label class="check"><input type="checkbox" value="fr" checked><span>🇫🇷 프랑스어</span></label>
+      </div>
+      <label for="voice">나레이션 톤</label>
+      <select id="voice"><option>부드럽고 신뢰감 있는 여성</option><option>밝고 생동감 있는 여성</option><option>차분하고 신뢰감 있는 남성</option><option>친근하고 활기찬 남성</option></select>
+      <div class="notice"><b>데모 안내</b><br>현재 버전은 제작 흐름과 결과물 저장을 시험하는 시제품입니다. 실시간 유튜브 데이터, 실제 AI 음성 및 MP4 렌더링은 API 서버 연결 후 활성화됩니다.</div>
+      <button id="run" class="primary"><span>✦</span> 원클릭 제작 시작</button>
+      <div id="progress" class="progress hidden"><div class="progress-top"><b id="progress-title">준비 중...</b><span id="progress-pct">0%</span></div><div class="bar"><i id="bar-fill"></i></div><ol id="steps"></ol></div>
+    </section>
+
+    <section id="results" class="panel hidden">
+      <div class="section-head"><div><span class="step">02</span><h2>제작 결과</h2></div><button id="save" class="secondary">내 작업에 저장</button></div>
+      <div id="result-summary" class="result-summary"></div>
+      <div class="tabs" id="result-tabs"></div>
+      <article id="script-output" class="script-output"></article>
+      <div class="result-actions"><button id="copy" class="secondary">대본 복사</button><button id="download" class="secondary">결과 TXT 저장</button></div>
+      <div class="notice"><b>게시 전 확인</b><br>사실관계와 출처를 확인하고, 타인의 영상·음원·대본을 무단 복제하지 마세요. 현재 결과는 샘플 대본이며 게시용 완성 영상이 아닙니다.</div>
+    </section>
+
+    <section class="panel library">
+      <div class="section-head"><div><span class="step">03</span><h2>내 작업실</h2></div><button id="clear" class="text-button">기록 삭제</button></div>
+      <div id="saved-list" class="empty">아직 저장된 프로젝트가 없습니다.</div>
+    </section>
+  </main>
+  <footer>SHORTS MAKER AI · 초기 시제품 · 모든 데이터는 이 기기의 브라우저에 저장됩니다.</footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

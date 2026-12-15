@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.shortsmaker.ai'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.shortsmaker.ai'
+        minSdk 23
+        targetSdk 35
+        versionCode 2
+        versionName '0.2'
+    }
+}
