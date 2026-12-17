@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
         settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setTextZoom(100);
         settings.setDatabaseEnabled(true);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
@@ -43,6 +44,15 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
+        // targetSdk 35 draws edge-to-edge: keep the header clear of the status bar.
+        webView.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(
+                    insets.getSystemWindowInsetLeft(),
+                    insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(),
+                    insets.getSystemWindowInsetBottom());
+            return insets;
+        });
         webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
         setContentView(webView);
         webView.loadUrl("file:///android_asset/www/index.html");
