@@ -1,12 +1,13 @@
-"""FastAPI entrypoint for SHORTS MAKER AI v0.3."""
+"""FastAPI entrypoint for SHORTS MAKER AI v0.4."""
 from __future__ import annotations
 
+import mimetypes
 from contextlib import asynccontextmanager
 from typing import Any, Dict
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import trends
@@ -66,6 +67,9 @@ async def index() -> str:
             "LLM (OpenAI/Gemini)": caps["llm"],
             "TTS (edge-tts)": caps["tts"],
             "ffmpeg 렌더링": caps["ffmpeg"],
+            "Pexels B-roll 영상": caps["pexels"],
+            "Pixabay B-roll 영상": caps["pixabay"],
+            "키 없이 사진 B-roll (Openverse)": True,
         }.items()
     )
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
@@ -79,6 +83,7 @@ code{{background:#152941;padding:2px 6px;border-radius:6px}}a{{color:#7fe3bf}}
 <ul>{rows}</ul>
 <p>문서: <a href="/docs">/docs</a> · 상태: <a href="/api/health">/api/health</a></p>
 <p><code>POST /api/trends/analyze</code> · <code>POST /api/shorts/generate</code> · <code>GET /api/shorts/jobs/{{job_id}}</code></p>
+<p><code>GET /api/media/download/{{path}}</code> — MP4·음성 내려받기(Content-Disposition: attachment)</p>
 </div></body></html>"""
 
 
@@ -141,6 +146,34 @@ async def get_job(job_id: str, request: Request) -> Dict[str, Any]:
     if not job:
         raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다. 서버가 재시작되었을 수 있습니다.")
     return public_job(job, _base_url(request))
+
+
+@app.get("/api/media/download/{file_path:path}")
+async def download_media(file_path: str, inline: bool = Query(default=False)) -> FileResponse:
+    """Serve a generated file as a real download (MP4 / MP3 / JPG).
+
+    ``inline=true`` keeps the browser preview behaviour; the default sends
+    ``Content-Disposition: attachment`` so a phone browser or Android
+    DownloadManager saves the file instead of playing it.
+    """
+    root = settings.media_dir.resolve()
+    target = (root / file_path).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="파일을 찾을 수 없습니다.")
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="파일을 찾을 수 없습니다.")
+    media_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+    filename = f"{target.stem}{target.suffix}"
+    if target.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+        filename = f"shorts-maker-{filename}"
+    return FileResponse(
+        target,
+        media_type=media_type,
+        filename=filename,
+        content_disposition_type="inline" if inline else "attachment",
+    )
 
 
 @app.delete("/api/shorts/jobs/{job_id}")

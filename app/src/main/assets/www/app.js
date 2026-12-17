@@ -1,6 +1,7 @@
-/* SHORTS MAKER AI v0.3
-   - 데모 모드: 서버 없이 5개 언어 대본 + 샘플 트렌드 분석
+/* SHORTS MAKER AI v0.4
+   - 데모 모드: 서버 없이 5개 언어 대본 + 장면별 B-roll 큐 + 샘플 트렌드 분석
    - 서버 모드: FastAPI 서버의 /api/trends/analyze, /api/shorts/generate 사용
+   - 결과: 9:16 MP4 미리보기·다운로드, 나레이션 음성 다운로드
 */
 'use strict';
 
@@ -21,9 +22,63 @@ var PROGRESS_STEPS = [
   { label: '고조회수 트렌드 분석', at: 6 },
   { label: '5개 언어 대본 작성', at: 20 },
   { label: '나레이션 음성 생성', at: 34 },
-  { label: '9:16 영상 렌더링', at: 70 },
+  { label: '장면별 B-roll 매칭', at: 62 },
+  { label: '9:16 영상 렌더링', at: 80 },
   { label: '게시 문구·결과 정리', at: 94 }
 ];
+
+/* 장면별 B-roll 키워드: 주제 테마 + 다국어 개념 사전 (서버 scenes.py와 같은 규칙) */
+var VISUAL_THEMES = {
+  facts: ['world map globe', 'magnifying glass research', 'old books library', 'atlas paper', 'question mark neon', 'document archive'],
+  daily: ['morning routine coffee', 'kitchen home cooking', 'hands holding smartphone', 'desk workspace home', 'laundry basket home', 'city commute walking'],
+  science: ['laboratory microscope', 'space nebula stars', 'dna helix science', 'circuit board macro', 'chemistry beaker', 'telescope night sky'],
+  history: ['ancient ruins stone', 'old map paper', 'museum artifact', 'candle library', 'castle stone wall', 'archive documents'],
+  animals: ['wild animal close up', 'forest wildlife', 'ocean underwater', 'bird flying sky', 'savanna elephant', 'insect macro green'],
+  money: ['coins stack macro', 'banknote wallet', 'calculator finance', 'piggy bank savings', 'stock chart screen', 'budget notebook'],
+  health: ['running outdoors morning', 'healthy food bowl', 'yoga stretching', 'glass of water', 'sleep bedroom night', 'doctor stethoscope'],
+  auto: ['city timelapse night', 'person scrolling phone', 'studio light abstract', 'social media phone', 'color gradient abstract', 'camera film production']
+};
+var VISUAL_WORDS = [
+  { en: 'thinking person portrait', ko: ['이유', '왜'], th: ['เหตุผล'], ja: ['理由'], es: ['razón'] },
+  { en: 'numbers data screen', ko: ['숫자', '수치'], th: ['ตัวเลข'], ja: ['数字'], es: ['número'] },
+  { en: 'checklist hands pen', ko: ['조건'], th: ['เงื่อนไข'], ja: ['条件'], es: ['condición'] },
+  { en: 'open rule book', ko: ['규칙', '법칙'], th: ['กฎ'], ja: ['ルール'], es: ['regla'] },
+  { en: 'scientist portrait lab', ko: ['전문가', '과학자'], th: ['ผู้เชี่ยวชาญ'], ja: ['専門家'], es: ['experto'] },
+  { en: 'old archive files', ko: ['기록'], th: ['บันทึก'], ja: ['記録'], es: ['registro'] },
+  { en: 'open book pages', ko: ['이야기'], th: ['เรื่อง'], ja: ['話'], es: ['historia'] },
+  { en: 'magnifying glass inspection', ko: ['확인', '검토'], th: ['ตรวจสอบ'], ja: ['確認'], es: ['comprobar'] },
+  { en: 'meeting decision handshake', ko: ['결론'], th: ['ข้อสรุป'], ja: ['結論'], es: ['conclusión'] },
+  { en: 'hand holding smartphone save', ko: ['저장', '북마크'], th: ['บันทึกไว้'], ja: ['保存'], es: ['guardar'] },
+  { en: 'coins banknotes wallet', ko: ['돈', '월급'], th: ['เงิน'], ja: ['お金'], es: ['dinero'] },
+  { en: 'piggy bank savings', ko: ['저축'], th: ['ออม'], ja: ['貯金'], es: ['ahorro'] },
+  { en: 'pouring water glass', ko: ['물'], th: ['น้ำ'], ja: ['水'], es: ['agua'] },
+  { en: 'bedroom night sleep', ko: ['수면', '잠'], th: ['นอน'], ja: ['睡眠'], es: ['dormir'] },
+  { en: 'healthy food vegetables', ko: ['건강'], th: ['สุขภาพ'], ja: ['健康'], es: ['salud'] },
+  { en: 'running morning park', ko: ['운동'], th: ['ออกกำลังกาย'], ja: ['運動'], es: ['ejercicio'] },
+  { en: 'cooking kitchen food', ko: ['음식', '식사'], th: ['อาหาร'], ja: ['食べ'], es: ['comida'] },
+  { en: 'hands typing smartphone', ko: ['스마트폰', '휴대폰', '앱'], th: ['มือถือ'], ja: ['スマホ'], es: ['móvil'] },
+  { en: 'phone battery charging', ko: ['배터리', '충전'], th: ['แบตเตอรี่'], ja: ['充電'], es: ['batería'] },
+  { en: 'office desk laptop', ko: ['일', '직장'], th: ['งาน'], ja: ['仕事'], es: ['trabajo'] },
+  { en: 'clock ticking macro', ko: ['시간'], th: ['เวลา'], ja: ['時間'], es: ['tiempo'] },
+  { en: 'ancient ruins stone', ko: ['역사', '전쟁'], th: ['ประวัติศาสตร์'], ja: ['歴史'], es: ['historia'] },
+  { en: 'old world map', ko: ['지도', '세계'], th: ['แผนที่'], ja: ['地図'], es: ['mapa'] },
+  { en: 'space stars galaxy', ko: ['우주', '별'], th: ['อวกาศ'], ja: ['宇宙'], es: ['espacio'] },
+  { en: 'wild animal close up', ko: ['동물'], th: ['สัตว์'], ja: ['動物'], es: ['animal'] },
+  { en: 'underwater ocean', ko: ['바다', '수중'], th: ['ทะเล'], ja: ['海'], es: ['mar'] },
+  { en: 'forest sunlight trees', ko: ['자연', '숲'], th: ['ธรรมชาติ'], ja: ['自然'], es: ['naturaleza'] },
+  { en: 'octopus tentacles', ko: ['문어'], th: ['ปลาหมึก'], ja: ['タコ'], es: ['pulpo'] },
+  { en: 'laboratory experiment', ko: ['실험'], th: ['ทดลอง'], ja: ['実験'], es: ['experimento'] },
+  { en: 'technology circuit neon', ko: ['기술', '테크'], th: ['เทคโนโลยี'], ja: ['テクノロジー'], es: ['tecnología'] },
+  { en: 'morning routine coffee', ko: ['습관', '아침'], th: ['นิสัย'], ja: ['習慣'], es: ['hábito'] },
+  { en: 'light bulb idea', ko: ['아이디어'], th: ['ไอเดีย'], ja: ['アイデア'], es: ['idea'] },
+  { en: 'scales balance comparison', ko: ['비교'], th: ['เปรียบเทียบ'], ja: ['比較'], es: ['comparar'] },
+  { en: 'sunset horizon silhouette', ko: ['마지막', '끝'], th: ['สุดท้าย'], ja: ['最後'], es: ['final'] }
+];
+var MOTIONS = ['zoom_in', 'pan_right', 'zoom_out', 'pan_left', 'pan_up', 'diagonal'];
+var MOTION_LABELS = {
+  zoom_in: '줌인', zoom_out: '줌아웃', pan_right: '우측 팬', pan_left: '좌측 팬',
+  pan_up: '상향 팬', diagonal: '대각 팬', video: '영상 클립'
+};
 
 var state = {
   server: '',
@@ -115,6 +170,7 @@ function applyMode() {
     if (caps.llm) live.push('LLM 대본');
     if (caps.tts) live.push('AI 음성');
     if (caps.ffmpeg) live.push('MP4 렌더링');
+    if (caps.broll) live.push('B-roll ' + providerLabel(caps.broll));
     notice.innerHTML = '<b>서버 연결됨</b><br>' + (live.length ? live.join(' · ') + ' 사용 가능' : '서버는 연결됐지만 API 키가 비어 있어 데모 데이터로 동작합니다.');
   } else {
     notice.innerHTML = '<b>데모 모드</b><br>서버를 연결하지 않아도 대본·트렌드 분석·저장은 모두 동작합니다. 실제 AI 음성과 MP4는 서버 연결 시 생성됩니다.';
@@ -143,6 +199,7 @@ function checkServer(options) {
     parts.push(caps.llm ? 'LLM 대본' : '기본 대본');
     parts.push(caps.tts ? 'AI 음성' : '음성 없음');
     parts.push(caps.ffmpeg ? 'MP4 렌더링' : '렌더링 없음');
+    parts.push('B-roll ' + providerLabel(caps.broll) + (caps.broll_video ? ' 영상' : ' 사진'));
     setServerChip('live', '서버 연결됨');
     $('server-detail').textContent = state.server + ' · ' + parts.join(' · ');
     applyMode();
@@ -192,6 +249,107 @@ function demoScript(payload, language) {
     style: payload.style, style_label: STYLE_NAMES[payload.style] || '정보형',
     source: 'demo', estimated_seconds: Math.round(narration.join('').length / (language === 'en' || language === 'es' ? 13.5 : language === 'th' ? 11 : 5.6))
   };
+}
+
+/* --------------------------------------------------------- scene plan */
+function uniqueStrings(list) {
+  var out = [];
+  (list || []).forEach(function (item) {
+    var value = String(item == null ? '' : item).trim();
+    if (value && out.indexOf(value) === -1) out.push(value);
+  });
+  return out;
+}
+
+function visualConcepts(text, language) {
+  var lowered = String(text || '').toLowerCase();
+  var found = [];
+  VISUAL_WORDS.forEach(function (word) {
+    var forms = word[language] || word.ko || [];
+    for (var i = 0; i < forms.length; i += 1) {
+      if (lowered.indexOf(String(forms[i]).toLowerCase()) !== -1) {
+        found.push(word.en);
+        return;
+      }
+    }
+  });
+  return found;
+}
+
+/* 데모 모드 장면 설계: 서버 scenes.py와 같은 규칙(역할별 테마 + 개념 사전). */
+function demoScenePlan(script, topicKey, language) {
+  var lines = (script && script.narration) || [];
+  if (!lines.length) return [];
+  var total = script.estimated_seconds || 30;
+  var weights = lines.map(function (line) { return Math.max(8, String(line).length); });
+  var sum = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var theme = VISUAL_THEMES[topicKey] || VISUAL_THEMES.auto;
+  var cursor = 0;
+  var scenes = [];
+  lines.forEach(function (line, index) {
+    var role = index === 0 ? 'hook' : (index === lines.length - 1 ? 'cta' : 'body');
+    var span = Math.max(1.8, (total * weights[index]) / sum);
+    var start = cursor;
+    cursor += span;
+    var concepts = visualConcepts(line, language);
+    var tags = [];
+    if (role === 'hook') {
+      tags = [theme[0]].concat(concepts.slice(0, 2), ['close up detail']);
+    } else if (role === 'cta') {
+      tags = ['hand holding smartphone save'].concat([theme[index % theme.length]], concepts.slice(0, 1));
+    } else {
+      tags = concepts.slice(0, 3);
+      if (tags.length < 2) tags.push(theme[index % theme.length]);
+      tags.push(theme[(index + 2) % theme.length]);
+    }
+    var motion = MOTIONS[scenes.length % MOTIONS.length];
+    scenes.push({
+      index: scenes.length, role: role, text: line,
+      start: Math.round(start * 10) / 10, end: Math.round(cursor * 10) / 10,
+      keywords: uniqueStrings(tags).slice(0, 4),
+      motion: motion, motion_label: MOTION_LABELS[motion]
+    });
+  });
+  return scenes;
+}
+
+function scenesFor(script, topicKey, language) {
+  if (script && script.visuals && script.visuals.length) return script.visuals;
+  return demoScenePlan(script, topicKey, language);
+}
+
+function formatClock(seconds) {
+  var value = Math.max(0, Number(seconds) || 0);
+  var minutes = Math.floor(value / 60);
+  var rest = Math.round(value % 60);
+  if (rest === 60) { minutes += 1; rest = 0; }
+  return minutes + ':' + ('0' + rest).slice(-2);
+}
+
+function providerLabel(provider) {
+  return {
+    pexels: 'Pexels', pixabay: 'Pixabay', openverse: 'Openverse',
+    wikimedia: 'Wikimedia', card: 'AI 생성 카드'
+  }[provider] || (provider || 'B-roll');
+}
+
+function sceneRow(scene, bodyOrder) {
+  var role = scene.role || 'body';
+  var roleLabel = role === 'hook' ? 'HOOK' : role === 'cta' ? 'CTA' : 'BODY ' + bodyOrder;
+  var cues = (scene.keywords || []).slice(0, 3).map(function (keyword) {
+    return '<span class="cue-tag">' + escapeHtml(keyword) + '</span>';
+  }).join('');
+  var motion = scene.motion_label || MOTION_LABELS[scene.motion] || '';
+  var source = scene.broll ? '<span class="cue-src">' + escapeHtml(providerLabel(scene.broll.provider)) + '</span>' : '';
+  var cut = (scene.parts && scene.parts > 1)
+    ? '<span class="scene-cut">컷 ' + ((scene.part || 0) + 1) + '/' + scene.parts + '</span>' : '';
+  return '<div class="scene">' +
+    '<div class="scene-head"><span class="scene-role ' + escapeHtml(role) + '">' + roleLabel + '</span>' +
+    '<span class="scene-time">' + formatClock(scene.start) + '–' + formatClock(scene.end) + '</span>' +
+    cut + (motion ? '<span class="motion">' + escapeHtml(motion) + '</span>' : '') + '</div>' +
+    '<p class="scene-text">' + escapeHtml(scene.text) + '</p>' +
+    '<div class="cue"><span class="cue-label">🎬 B-roll</span>' + cues + source + '</div>' +
+    '</div>';
 }
 
 /* --------------------------------------------------------------- trends */
@@ -363,7 +521,7 @@ function finishServerResult(job, payload) {
   var hasVideo = Object.keys(state.current.assets).some(function (code) {
     return state.current.assets[code] && state.current.assets[code].video_url;
   });
-  toast(hasVideo ? 'MP4까지 준비됐습니다. 결과에서 열어 저장하세요.' : '대본과 음성이 준비됐습니다.');
+  toast(hasVideo ? 'MP4까지 준비됐습니다. 미리보기로 확인하고 다운로드 버튼으로 저장하세요.' : '대본과 음성이 준비됐습니다.');
 }
 
 function runDemoGeneration(payload, fallback) {
@@ -445,17 +603,24 @@ function renderScript() {
     button.classList.toggle('active', button.dataset.lang === language);
   });
   if (!script) { $('script-output').textContent = '선택한 언어의 대본이 없습니다.'; return; }
-  var body = (script.body || []).map(function (line) { return '<li>' + escapeHtml(line) + '</li>'; }).join('');
+  var scenes = scenesFor(script, current.topic_key, language);
+  var bodyCount = 0;
+  var rows = scenes.map(function (scene) {
+    var order = 0;
+    if (scene.role === 'body') { bodyCount += 1; order = bodyCount; }
+    return sceneRow(scene, order);
+  }).join('');
   var tags = (script.hashtags || []).map(function (tag) { return '<span class="tag">' + escapeHtml(tag) + '</span>'; }).join('');
   var sourceLabel = script.source === 'llm' ? 'LLM 작성' : script.source === 'demo' ? '데모 대본' : '기본 템플릿';
   $('script-output').innerHTML =
     '<div class="script-head"><h3>' + escapeHtml(script.title) + '</h3><span class="badge tiny">' + sourceLabel + '</span></div>' +
-    '<div class="block"><b>HOOK · 0~3초</b><p class="hook">' + escapeHtml(script.hook) + '</p></div>' +
-    '<div class="block"><b>BODY</b><ol>' + body + '</ol></div>' +
-    '<div class="block"><b>CTA</b><p>' + escapeHtml(script.cta) + '</p></div>' +
+    '<div class="block"><b>장면별 대본 · B-ROLL</b><div class="scene-list">' +
+    (rows || '<p class="muted">장면 정보가 없습니다.</p>') + '</div></div>' +
     '<div class="block"><b>설명</b><p class="pre">' + escapeHtml(script.description) + '</p></div>' +
     '<div class="chips">' + tags + '</div>' +
-    (script.estimated_seconds ? '<p class="muted">예상 길이 ' + script.estimated_seconds + '초</p>' : '');
+    '<p class="muted">' + scenes.length + '개 장면' +
+    (script.estimated_seconds ? ' · 예상 길이 ' + script.estimated_seconds + '초' : '') +
+    (state.current.mode === 'demo' ? ' · 서버를 연결하면 이 장면들로 실제 영상이 만들어집니다.' : '') + '</p>';
   renderAssets(language);
 }
 
@@ -470,18 +635,49 @@ function renderAssets(language) {
   box.classList.remove('hidden');
   var parts = ['<div class="assets-head"><b>' + escapeHtml(asset.language_name || language) + ' 결과물</b>' +
     (asset.duration_sec ? '<span class="muted">' + asset.duration_sec + '초</span>' : '') + '</div>'];
+
   if (asset.video_url) {
-    parts.push('<div class="asset-row"><span>9:16 MP4</span><button class="secondary" data-open-url="' + escapeHtml(asset.video_url) + '">영상 열기</button></div>');
+    parts.push(
+      '<div class="preview-wrap"><video class="preview" controls playsinline preload="metadata"' +
+      (asset.poster_url ? ' poster="' + escapeHtml(asset.poster_url) + '"' : '') +
+      ' src="' + escapeHtml(asset.video_url) + '"></video></div>'
+    );
+    parts.push('<div class="asset-actions">' +
+      '<button class="primary small" data-download-url="' + escapeHtml(asset.video_download_url || asset.video_url) + '"' +
+      ' data-download-name="' + escapeHtml(asset.video_filename || 'shorts-maker.mp4') + '"' +
+      ' data-download-mime="video/mp4">⬇ MP4 다운로드</button>' +
+      '<button class="secondary small" data-open-url="' + escapeHtml(asset.video_url) + '">미리보기 열기</button>' +
+      '</div>');
   }
+
   if (asset.audio_url) {
-    parts.push('<div class="asset-row"><span>나레이션 음성</span><button class="secondary" data-open-url="' + escapeHtml(asset.audio_url) + '">음성 열기</button></div>');
+    parts.push('<div class="asset-row"><span>나레이션 음성</span>' +
+      '<span class="row-actions">' +
+      '<button class="secondary small" data-open-url="' + escapeHtml(asset.audio_url) + '">재생</button>' +
+      '<button class="secondary small" data-download-url="' + escapeHtml(asset.audio_download_url || asset.audio_url) + '"' +
+      ' data-download-name="' + escapeHtml(asset.audio_filename || 'shorts-maker.mp3') + '"' +
+      ' data-download-mime="audio/mpeg">다운로드</button></span></div>');
   }
-  if (asset.poster_url) {
-    parts.push('<img class="poster" src="' + escapeHtml(asset.poster_url) + '" alt="영상 미리보기" loading="lazy" />');
-  }
+
   if (!asset.video_url && !asset.audio_url) {
-    parts.push('<p class="muted">이 모드에서는 음성·영상 파일이 생성되지 않습니다. 서버를 연결하면 MP4까지 제작됩니다.</p>');
+    parts.push('<p class="muted">이 모드에서는 음성·영상 파일이 생성되지 않습니다. 서버를 연결하면 장면별 B-roll로 MP4까지 제작됩니다.</p>');
   }
+
+  var scenes = asset.scenes || [];
+  if (scenes.length) {
+    var list = scenes.slice(0, 12).map(function (scene) {
+      var media = scene.broll || {};
+      var author = media.author ? ' · ' + escapeHtml(media.author) : '';
+      var link = media.page_url
+        ? ' <button class="text-link" data-open-url="' + escapeHtml(media.page_url) + '">원본</button>' : '';
+      return '<li><b>' + ((scene.index || 0) + 1) + '.</b> ' + escapeHtml(providerLabel(media.provider)) +
+        (media.kind ? ' ' + (media.kind === 'video' ? '영상' : '사진') : '') + author + link +
+        '<small>' + escapeHtml((scene.keywords || []).slice(0, 2).join(' · ')) + '</small></li>';
+    }).join('');
+    parts.push('<details class="scene-sources"><summary>장면별 B-roll 출처 ' + scenes.length + '개</summary><ul>' + list + '</ul>' +
+      '<p class="muted">Pexels·Pixabay 라이선스와 Openverse·Wikimedia(CC) 표기를 확인하고 게시하세요.</p></details>');
+  }
+
   if (asset.note) parts.push('<p class="warn">' + escapeHtml(asset.note) + '</p>');
   box.innerHTML = parts.join('');
   bindDynamicActions();
@@ -491,7 +687,7 @@ function renderAssets(language) {
 function scriptText(language) {
   var script = state.current.scripts[language];
   if (!script) return '';
-  return [
+  var lines = [
     '[제목] ' + script.title,
     '[훅] ' + script.hook,
     '[본문]',
@@ -499,7 +695,17 @@ function scriptText(language) {
     '[마무리] ' + script.cta,
     '[설명] ' + script.description,
     '[해시태그] ' + (script.hashtags || []).join(' ')
-  ].join('\n');
+  ];
+  var scenes = scenesFor(script, state.current.topic_key, language);
+  if (scenes.length) {
+    lines.push('');
+    lines.push('[장면별 B-roll]');
+    scenes.forEach(function (scene) {
+      lines.push(' ' + formatClock(scene.start) + '~' + formatClock(scene.end) + '  ' +
+        (scene.keywords || []).join(' / ') + (scene.motion_label ? '  (' + scene.motion_label + ')' : ''));
+    });
+  }
+  return lines.join('\n');
 }
 
 function copyCurrent() {
@@ -519,15 +725,15 @@ function copyCurrent() {
 function downloadResult() {
   if (!state.current) return;
   var current = state.current;
-  var head = 'SHORTS MAKER AI v0.3 · 제작 결과\n' +
+  var head = 'SHORTS MAKER AI v0.4 · 제작 결과\n' +
     '주제: ' + current.topic + '\n길이: ' + current.duration + '초\n스타일: ' + (STYLE_NAMES[current.style] || '') +
     '\n모드: ' + (current.mode === 'server' ? '서버 제작' : '데모') + '\n생성: ' + current.date + '\n\n';
   var body = current.languages.map(function (language) {
     var script = current.scripts[language];
     var asset = (current.assets || {})[language];
     return '===== ' + ((DEMO_LANGS[language] || {}).name || language) + ' =====\n' + scriptText(language) +
-      (asset && asset.video_url ? '\nMP4: ' + asset.video_url : '') +
-      (asset && asset.audio_url ? '\n음성: ' + asset.audio_url : '');
+      (asset && (asset.video_download_url || asset.video_url) ? '\nMP4 다운로드: ' + (asset.video_download_url || asset.video_url) : '') +
+      (asset && (asset.audio_download_url || asset.audio_url) ? '\n음성 다운로드: ' + (asset.audio_download_url || asset.audio_url) : '');
   }).join('\n\n');
   var content = head + body;
   try {
@@ -551,6 +757,33 @@ function openExternal(url) {
     if (window.AndroidBridge && window.AndroidBridge.openExternal) { window.AndroidBridge.openExternal(url); return; }
   } catch (e) {}
   window.open(url, '_blank');
+}
+
+/* MP4·음성 내려받기: 안드로이드 WebView의 <a download>는 동작하지 않으므로
+   네이티브 DownloadManager(AndroidBridge.downloadFile)를 먼저 사용하고,
+   일반 브라우저에서는 <a download> + 서버의 attachment 응답으로 저장한다. */
+function downloadAsset(url, filename, mime) {
+  if (!url) { toast('내려받을 파일이 아직 없습니다.'); return; }
+  var name = filename || 'shorts-maker.mp4';
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.downloadFile) {
+      window.AndroidBridge.downloadFile(url, name, mime || '');
+      toast('다운로드를 시작했습니다. 알림에서 진행률을 확인하세요.');
+      return;
+    }
+  } catch (e) {}
+  try {
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast('다운로드를 시작했습니다. 저장 위치를 확인하세요.');
+  } catch (e) {
+    openExternal(url);
+  }
 }
 
 function saveProject() {
@@ -595,6 +828,13 @@ function bindDynamicActions() {
     if (button.dataset.bound) return;
     button.dataset.bound = '1';
     button.addEventListener('click', function () { openExternal(button.dataset.openUrl); });
+  });
+  Array.prototype.slice.call(document.querySelectorAll('[data-download-url]')).forEach(function (button) {
+    if (button.dataset.bound) return;
+    button.dataset.bound = '1';
+    button.addEventListener('click', function () {
+      downloadAsset(button.dataset.downloadUrl, button.dataset.downloadName, button.dataset.downloadMime);
+    });
   });
   Array.prototype.slice.call(document.querySelectorAll('[data-angle]')).forEach(function (button) {
     if (button.dataset.bound) return;

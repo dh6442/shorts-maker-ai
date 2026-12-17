@@ -1,11 +1,12 @@
-"""One-click generation pipeline: trend -> scripts -> TTS -> 9:16 MP4."""
+"""One-click generation pipeline: trend -> scripts -> TTS -> B-roll -> 9:16 MP4."""
 from __future__ import annotations
 
 import subprocess
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List
 
-from . import render, tts, trends
+from . import render, scenes as scene_planner, stock, tts, trends
 from .config import Settings
 from .languages import language_label, voice_for
 from .scripts import generate_scripts
@@ -13,6 +14,27 @@ from .scripts import generate_scripts
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _credits(scenes: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    seen: Dict[str, Dict[str, str]] = {}
+    for scene in scenes:
+        media = scene.get("media") or {}
+        provider = media.get("provider")
+        if not provider or provider == "card":
+            continue
+        key = f"{provider}|{media.get('author')}|{media.get('page_url')}"
+        if key in seen:
+            continue
+        seen[key] = {
+            "provider": provider,
+            "author": media.get("author") or "",
+            "author_url": media.get("author_url") or "",
+            "page_url": media.get("page_url") or "",
+            "license": media.get("license") or "",
+            "license_url": media.get("license_url") or "",
+        }
+    return list(seen.values())
 
 
 async def run_pipeline(job: Dict[str, Any], store) -> None:
@@ -27,6 +49,7 @@ async def run_pipeline(job: Dict[str, Any], store) -> None:
     workdir = cfg.media_dir / "jobs" / job_id
     workdir.mkdir(parents=True, exist_ok=True)
 
+    library = stock.StockLibrary(cfg, workdir)
     try:
         store.update(job_id, status="running", progress=4, stage="고조회수 트렌드 분석 중")
         if request.get("include_trends"):
@@ -46,11 +69,26 @@ async def run_pipeline(job: Dict[str, Any], store) -> None:
         store.update(job_id, progress=16, stage="트렌드에 맞춘 대본 작성 중", trend=trend)
 
         scripts = await generate_scripts(request, trend, cfg)
-        store.update(job_id, progress=28, stage="대본 완성 · 나레이션 준비", scripts=scripts)
+        store.update(job_id, progress=28, stage="대본 완성 · 장면 설계", scripts=scripts)
 
         languages: List[str] = request["languages"]
         duration = int(request["duration"])
         per_lang = 68.0 / max(len(languages), 1)
+
+        # Optional: one LLM call sharpens the English B-roll tags for every language.
+        extra_tags: List[str] = []
+        try:
+            extra_tags = await scene_planner.llm_visual_keywords(
+                scripts[languages[0]], languages[0], request.get("topic"), cfg
+            )
+        except Exception:  # noqa: BLE001
+            extra_tags = []
+
+        if not (cfg.pexels_api_key or cfg.pixabay_api_key):
+            warnings.append(
+                "Pexels/Pixabay API 키가 없어 Openverse·Wikimedia 사진과 생성 카드로 B-roll을 채웠습니다. "
+                "키를 넣으면 실제 HD 세로 영상 클립으로 렌더링됩니다."
+            )
 
         for index, language in enumerate(languages):
             base = 28 + per_lang * index
@@ -97,22 +135,64 @@ async def run_pipeline(job: Dict[str, Any], store) -> None:
 
             store.update(
                 job_id,
-                progress=int(base + per_lang * 0.62),
-                stage=f"{language_label(language)} 음성 완성",
+                progress=int(base + per_lang * 0.55),
+                stage=f"{language_label(language)} 음성 완성 · 장면 분할",
+            )
+
+            planned = scene_planner.plan_scenes(
+                script,
+                timings,
+                language,
+                topic=request.get("topic"),
+                keyword=request.get("keyword"),
+                total_seconds=total,
+                max_scene_seconds=cfg.max_scene_seconds,
+                llm_keywords=extra_tags,
+            )
+            if planned:
+                script["visuals"] = [stock.public_scene(scene) for scene in planned]
+                scripts[language] = script
+                store.update(job_id, scripts=dict(scripts))
+
+            if request.get("render_video", True) and planned:
+                def _progress(done: int, count: int, scene: Dict[str, Any], _lang=language) -> None:
+                    store.update(
+                        job_id,
+                        progress=int(base + per_lang * (0.55 + 0.25 * done / max(count, 1))),
+                        stage=f"{language_label(_lang)} B-roll 준비 중 ({done}/{count})",
+                    )
+
+                summary = await library.prepare(planned, on_scene=_progress)
+                asset["scenes"] = [stock.public_scene(scene) for scene in planned]
+                asset["broll"] = summary
+                asset["credits"] = _credits(planned)
+                generated = summary.get("card", 0)
+                if generated and generated < len(planned):
+                    asset["note"] = (
+                        (asset["note"] + " ") if asset["note"] else ""
+                    ) + f"{generated}개 장면은 검색 결과가 없어 생성 카드로 채웠습니다."
+                elif generated and generated == len(planned):
+                    asset["note"] = (
+                        (asset["note"] + " ") if asset["note"] else ""
+                    ) + "B-roll 검색 결과가 없어 모든 장면을 생성 카드로 채웠습니다."
+            else:
+                planned = []
+
+            store.update(
+                job_id,
+                progress=int(base + per_lang * 0.82),
+                stage=f"{language_label(language)} 9:16 영상 렌더링 중",
             )
 
             if request.get("render_video", True):
-                store.update(
-                    job_id,
-                    progress=int(base + per_lang * 0.7),
-                    stage=f"{language_label(language)} 9:16 영상 렌더링 중",
-                )
                 ass_name = f"{language}.ass"
                 (workdir / ass_name).write_text(
                     render.build_ass(script, timings, language, total, cfg), encoding="utf-8"
                 )
                 video_path = workdir / f"{language}.mp4"
-                ok = render.render_video(audio_path, ass_name, video_path, total, workdir, cfg)
+                ok = render.render_video(
+                    audio_path, ass_name, video_path, total, workdir, cfg, scenes=planned
+                )
                 if ok:
                     asset["video_path"] = f"jobs/{job_id}/{video_path.name}"
                     asset["rendered"] = True
@@ -156,6 +236,8 @@ async def run_pipeline(job: Dict[str, Any], store) -> None:
             warnings=warnings,
             finished_at=_now(),
         )
+    finally:
+        await library.aclose()
 
 
 def _to_mp3(source: Path, target: Path, cfg: Settings) -> bool:

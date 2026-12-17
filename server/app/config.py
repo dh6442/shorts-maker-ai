@@ -19,7 +19,7 @@ except ModuleNotFoundError:  # pragma: no cover
 SERVER_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(SERVER_DIR / ".env")
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 
 
 def _flag(name: str, default: bool = True) -> bool:
@@ -36,6 +36,13 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
 @dataclass
 class Settings:
     # --- integrations (all optional) -------------------------------------
@@ -45,6 +52,15 @@ class Settings:
     openai_base_url: str = "https://api.openai.com/v1"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
+
+    # --- stock B-roll (optional; keyless providers exist) ----------------
+    pexels_api_key: str = ""
+    pixabay_api_key: str = ""
+    stock_providers: str = ""  # override order, e.g. "pexels,openverse"
+    stock_video_enabled: bool = True
+    stock_concurrency: int = 3
+    stock_max_bytes: int = 45_000_000
+    max_scene_seconds: float = 6.5
 
     # --- media / rendering ----------------------------------------------
     media_dir: Path = field(default_factory=lambda: SERVER_DIR / "media")
@@ -78,6 +94,13 @@ class Settings:
             openai_base_url=os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip(),
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip(),
+            pexels_api_key=os.getenv("PEXELS_API_KEY", "").strip(),
+            pixabay_api_key=os.getenv("PIXABAY_API_KEY", "").strip(),
+            stock_providers=os.getenv("STOCK_PROVIDERS", "").strip(),
+            stock_video_enabled=_flag("STOCK_VIDEO_ENABLED", True),
+            stock_concurrency=max(1, _int("STOCK_CONCURRENCY", 3)),
+            stock_max_bytes=max(2_000_000, _int("STOCK_MAX_BYTES", 45_000_000)),
+            max_scene_seconds=max(3.0, _float("MAX_SCENE_SECONDS", 6.5)),
             media_dir=media,
             public_base_url=os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/"),
             tts_enabled=_flag("TTS_ENABLED", True),
@@ -105,6 +128,13 @@ class Settings:
             have_edge = True
         except ModuleNotFoundError:
             have_edge = False
+        broll = (
+            "pexels"
+            if self.pexels_api_key
+            else "pixabay"
+            if self.pixabay_api_key
+            else "openverse"
+        )
         return {
             "youtube": bool(self.youtube_api_key),
             "llm": bool(self.openai_api_key or self.gemini_api_key),
@@ -113,6 +143,10 @@ class Settings:
             ),
             "tts": bool(self.tts_enabled and have_edge),
             "ffmpeg": bool(self.render_enabled and have_ffmpeg),
+            "pexels": bool(self.pexels_api_key),
+            "pixabay": bool(self.pixabay_api_key),
+            "broll": broll,
+            "broll_video": bool((self.pexels_api_key or self.pixabay_api_key) and self.stock_video_enabled),
             "demo_trends": not bool(self.youtube_api_key),
         }
 

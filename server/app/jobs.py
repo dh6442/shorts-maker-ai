@@ -125,10 +125,21 @@ def public_job(job: Dict[str, Any], base_url: str) -> Dict[str, Any]:
     """Attach absolute, downloadable URLs to a job snapshot."""
     data = copy.deepcopy(job)
     base = base_url.rstrip("/")
-    for asset in (data.get("assets") or {}).values():
+    job_id = data.get("job_id") or "job"
+    for language, asset in (data.get("assets") or {}).items():
         for key in ("audio_path", "video_path", "poster_path"):
             path = asset.get(key)
             if path:
                 asset[key.replace("_path", "_url")] = f"{base}/media/{path}"
-        asset["download_hint"] = "휴대폰 브라우저에서 열어 저장하세요." if asset.get("video_url") else None
+                asset[key.replace("_path", "_download_url")] = f"{base}/api/media/download/{path}"
+        if asset.get("video_path"):
+            asset["video_filename"] = f"shorts-maker-{job_id}-{language}.mp4"
+        if asset.get("audio_path"):
+            suffix = Path(asset["audio_path"]).suffix or ".mp3"
+            asset["audio_filename"] = f"shorts-maker-{job_id}-{language}{suffix}"
+        asset["download_hint"] = (
+            "휴대폰 다운로드 폴더에 저장됩니다."
+            if asset.get("video_download_url")
+            else None
+        )
     return data

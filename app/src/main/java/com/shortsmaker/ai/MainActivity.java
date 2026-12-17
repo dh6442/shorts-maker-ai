@@ -1,17 +1,22 @@
 package com.shortsmaker.ai;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -21,6 +26,11 @@ import java.io.OutputStream;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private static final int REQ_STORAGE = 1001;
+    /** Pending download while the legacy storage permission dialog is open. */
+    private String pendingUrl;
+    private String pendingName;
+    private String pendingMime;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -42,8 +52,15 @@ public class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
+        // <a download> / direct file URLs that do not go through AndroidBridge
+        // still get saved by DownloadManager instead of failing silently.
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            String name = URLUtil.guessFileName(url, contentDisposition, mimeType);
+            startDownload(url, name, mimeType);
+        });
         // targetSdk 35 draws edge-to-edge: keep the header clear of the status bar.
         webView.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(
@@ -60,6 +77,93 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack(); else super.onBackPressed();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != REQ_STORAGE) return;
+        boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted && pendingUrl != null) {
+            enqueueDownload(pendingUrl, pendingName, pendingMime);
+        } else if (!granted) {
+            Toast.makeText(this, "저장 권한이 없어 다운로드할 수 없습니다.", Toast.LENGTH_LONG).show();
+        }
+        pendingUrl = null;
+        pendingName = null;
+        pendingMime = null;
+    }
+
+    /** Called from JS (AndroidBridge.downloadFile) and from setDownloadListener. */
+    private void startDownload(String url, String fileName, String mimeType) {
+        if (url == null || url.isEmpty()) {
+            Toast.makeText(this, "다운로드 주소가 없습니다.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (url.startsWith("blob:")) {
+            Toast.makeText(this, "이 파일은 서버 주소에서 내려받아야 합니다.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingUrl = url;
+            pendingName = fileName;
+            pendingMime = mimeType;
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+            return;
+        }
+        enqueueDownload(url, fileName, mimeType);
+    }
+
+    private void enqueueDownload(String url, String fileName, String mimeType) {
+        try {
+            String name = safeFileName(fileName, url, mimeType);
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            request.setMimeType(resolveMime(mimeType, name));
+            request.setTitle(name);
+            request.setDescription("SHORTS MAKER AI");
+            request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null) request.addRequestHeader("Cookie", cookie);
+            request.addRequestHeader("User-Agent", webView.getSettings().getUserAgentString());
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (manager == null) throw new Exception("다운로드 서비스를 사용할 수 없습니다.");
+            manager.enqueue(request);
+            Toast.makeText(this, "다운로드 폴더에 저장 중입니다: " + name, Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "다운로드 실패: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String resolveMime(String mimeType, String name) {
+        if (mimeType != null && !mimeType.isEmpty()) return mimeType;
+        String lower = name.toLowerCase();
+        if (lower.endsWith(".mp4")) return "video/mp4";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
+        if (lower.endsWith(".m4a")) return "audio/mp4";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".png")) return "image/png";
+        return "application/octet-stream";
+    }
+
+    private String safeFileName(String fileName, String url, String mimeType) {
+        String name = fileName == null ? "" : fileName.trim();
+        if (name.isEmpty()) name = URLUtil.guessFileName(url, null, mimeType);
+        name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
+        if (name.length() > 90) name = name.substring(name.length() - 90);
+        String lower = name.toLowerCase();
+        boolean hasExt = lower.matches(".*\\.(mp4|mp3|m4a|jpg|jpeg|png|txt)$");
+        if (!hasExt) {
+            String mime = resolveMime(mimeType, name);
+            if (mime.startsWith("video/")) name += ".mp4";
+            else if (mime.startsWith("audio/")) name += ".mp3";
+            else if (mime.startsWith("image/")) name += ".jpg";
+        }
+        return name;
     }
 
     public class AndroidBridge {
@@ -84,6 +188,15 @@ public class MainActivity extends Activity {
                     Toast.makeText(context, "열 수 없습니다: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        /** MP4·음성을 다운로드 폴더에 내려받는다 (WebView에서 <a download>가 동작하지 않는 문제 해결). */
+        @JavascriptInterface public void downloadFile(String url, String fileName, String mimeType) {
+            runOnUiThread(() -> startDownload(url, fileName, mimeType));
+        }
+
+        @JavascriptInterface public String appVersion() {
+            return "0.4";
         }
 
         @JavascriptInterface public void saveTextFile(String fileName, String content) {

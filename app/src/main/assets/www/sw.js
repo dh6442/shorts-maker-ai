@@ -1,4 +1,4 @@
-const CACHE = 'shorts-maker-ai-v03';
+const CACHE = 'shorts-maker-ai-v04';
 const FILES = [
   './',
   './index.html',

@@ -47,6 +47,13 @@ def main() -> None:
     for code, asset in (data.get("assets") or {}).items():
         print(code, asset.get("duration_sec"), "s", "audio:", asset.get("audio_url", "").split("/media/")[-1],
               "video:", asset.get("video_url", "").split("/media/")[-1])
+        print("   b-roll:", asset.get("broll"))
+        for scene in asset.get("scenes") or []:
+            media = scene.get("broll") or {}
+            print(
+                "   scene", scene["index"], scene["role"], f"{scene['start']}-{scene['end']}s",
+                scene["keywords"], "->", media.get("provider"), media.get("kind"), media.get("author"),
+            )
     print("media dir:", os.environ["MEDIA_DIR"])
 
 
