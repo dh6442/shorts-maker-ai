@@ -1,7 +1,7 @@
 {
   "name": "SHORTS MAKER AI",
   "short_name": "Shorts AI",
-  "description": "AI 쇼츠 기획 및 다국어 대본 제작 스튜디오",
+  "description": "고조회수 쇼츠 분석 + 5개 언어(한국어·태국어·일본어·영어·스페인어) 쇼츠 제작 스튜디오",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f3f6fa",

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: shorts-maker-ai-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /api/health
+    envVars:
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RENDER_FPS
+        value: "24"
+      - key: JOB_WORKERS
+        value: "1"
+      - key: KEEP_JOBS_HOURS
+        value: "6"

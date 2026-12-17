@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.env
+
+# Server media / test output
+server/media/
+server/media-test/
+
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+app/build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# temp test media
+server/media-test*/
