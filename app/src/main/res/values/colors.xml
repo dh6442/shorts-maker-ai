@@ -15,4 +15,5 @@
     <color name="accent_stopwatch">#FBBF24</color>
     <color name="on_accent">#06210F</color>
     <color name="ad_bg">#0E131A</color>
+    <color name="chart_track">#1B2431</color>
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">공부 타이머</string>
-    <string name="app_version">v0.2</string>
+    <string name="app_version">v0.3</string>
     <string name="app_subtitle">집중에만 집중하세요</string>
 
     <string name="today_total_label">오늘 순공</string>
@@ -25,6 +25,34 @@
     <string name="reward_banner_off">🎬 광고 보고 24시간 배너 끄기</string>
 
     <string name="ad_frame_desc">광고 배너 영역</string>
+
+    <!-- v0.3: 리포트 -->
+    <string name="main_tab_timer">타이머</string>
+    <string name="main_tab_report">리포트</string>
+
+    <string name="report_day">일간</string>
+    <string name="report_week">주간</string>
+    <string name="report_month">월간</string>
+
+    <string name="report_prev">‹</string>
+    <string name="report_next">›</string>
+    <string name="report_today">오늘</string>
+
+    <string name="report_total_label">총 순공시간</string>
+    <string name="report_sessions_label">완료 세션</string>
+    <string name="report_avg_label">일평균</string>
+    <string name="report_percent_label">목표 달성률</string>
+    <string name="report_study_days_label">공부한 일수</string>
+
+    <string name="report_goal_edit">목표 변경</string>
+    <string name="report_goal_dialog_title">일일 목표 시간</string>
+    <string name="report_goal_done">목표 달성! 🎉</string>
+    <string name="report_cancel">취소</string>
+
+    <string name="report_weekly_chart_title">요일별 공부 시간</string>
+    <string name="report_monthly_chart_title">주차별 공부 시간 (1주~6주)</string>
+    <string name="report_monthly_best_prefix">최고 기록: </string>
+    <string name="report_monthly_best_empty">아직 이 달의 기록이 없어요</string>
 
     <string name="crash_notice">⚠ 지난 실행 오류 기록 보기</string>
     <string name="crash_dialog_title">지난 실행 오류</string>

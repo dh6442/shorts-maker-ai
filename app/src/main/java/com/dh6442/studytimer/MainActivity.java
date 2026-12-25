@@ -25,6 +25,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -41,7 +42,7 @@ import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 
 import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.util.Calendar;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -55,12 +56,24 @@ public class MainActivity extends Activity {
     private static final String KEY_MODE = "mode";
     private static final String KEY_PRESET = "preset_index";
     private static final String KEY_KEEP_ON = "keep_screen_on";
-    private static final String KEY_STAT_DATE = "stat_date";
-    private static final String KEY_STAT_SECONDS = "stat_seconds";
-    private static final String KEY_STAT_SESSIONS = "stat_sessions";
+    // v0.2 이하의 오늘 하루치 키(stat_date/stat_seconds/stat_sessions)는 StudyHistoryStore가 이관합니다.
     private static final String KEY_BANNER_OFF_UNTIL = "banner_off_until";
+    private static final String KEY_GOAL_MINUTES = "daily_goal_minutes";
+    private static final int DEFAULT_GOAL_MINUTES = 120;
+
+    // v0.3: top-level screens & report periods
+    private static final int SCREEN_TIMER = 0;
+    private static final int SCREEN_REPORT = 1;
+    private static final int REP_DAY = 0;
+    private static final int REP_WEEK = 1;
+    private static final int REP_MONTH = 2;
+    private static final int[] GOAL_OPTIONS_MIN = {30, 60, 90, 120, 180, 240, 300};
+    private static final String[] GOAL_OPTIONS_LABEL = {"30분", "1시간", "1시간 30분", "2시간", "3시간", "4시간", "5시간"};
+    private static final String[] WEEKDAY_LABELS = {"월", "화", "수", "목", "금", "토", "일"};
+    private static final String[] DOW_KOR = {"일", "월", "화", "수", "목", "금", "토"};
 
     private SharedPreferences prefs;
+    private StudyHistoryStore history;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     // Timer state
@@ -97,6 +110,43 @@ public class MainActivity extends Activity {
     private AdView adView;
     private TextView tvCrashNotice;
 
+    // Report views (v0.3)
+    private TextView mainTabTimer;
+    private TextView mainTabReport;
+    private LinearLayout timerContent;
+    private LinearLayout reportContent;
+    private TextView segDay;
+    private TextView segWeek;
+    private TextView segMonth;
+    private TextView btnPrev;
+    private TextView btnNext;
+    private TextView btnToday;
+    private TextView tvRangeLabel;
+    private LinearLayout sectionDay;
+    private LinearLayout sectionWeek;
+    private LinearLayout sectionMonth;
+    private TextView tvDailyTotal;
+    private TextView tvDailySessions;
+    private TextView tvDailyPercent;
+    private TextView tvGoalLabel;
+    private TextView btnEditGoal;
+    private TextView tvGoalDetail;
+    private ProgressBar progressGoal;
+    private TextView tvWeeklyTotal;
+    private TextView tvWeeklyAvg;
+    private TextView tvWeeklySessions;
+    private BarChartView weeklyChart;
+    private TextView tvMonthlyTotal;
+    private TextView tvMonthlyDays;
+    private TextView tvMonthlyAvg;
+    private BarChartView monthlyChart;
+    private TextView tvMonthlyBest;
+
+    // Report state
+    private int screen = SCREEN_TIMER;
+    private int reportMode = REP_DAY;
+    private final Calendar reportCursor = Calendar.getInstance();
+
     // Ads
     private RewardedAd rewardedAd;
     private boolean rewardedLoading = false;
@@ -123,12 +173,14 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        history = new StudyHistoryStore(this);
+        // v0.2의 오늘 하루치 기록(stat_date/stat_seconds/stat_sessions)을 날짜별 저장소로 1회 이관
+        history.migrateFromLegacy(prefs);
         bindViews();
         try {
             applyInsets();
         } catch (Throwable ignored) {
         }
-        ensureToday();
 
         mode = prefs.getInt(KEY_MODE, MODE_POMODORO);
         if (mode != MODE_POMODORO && mode != MODE_STOPWATCH) mode = MODE_POMODORO;
@@ -146,8 +198,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        ensureToday();
         updateUi();
+        if (screen == SCREEN_REPORT) refreshReport();
         updateKeepScreenOn();
         scheduleTick();
     }
@@ -201,6 +253,38 @@ public class MainActivity extends Activity {
         adContainer = findViewById(R.id.adContainer);
         adFrame = findViewById(R.id.adFrame);
         tvCrashNotice = findViewById(R.id.tvCrashNotice);
+
+        // v0.3 report views
+        mainTabTimer = findViewById(R.id.mainTabTimer);
+        mainTabReport = findViewById(R.id.mainTabReport);
+        timerContent = findViewById(R.id.timerContent);
+        reportContent = findViewById(R.id.reportContent);
+        segDay = findViewById(R.id.segDay);
+        segWeek = findViewById(R.id.segWeek);
+        segMonth = findViewById(R.id.segMonth);
+        btnPrev = findViewById(R.id.btnPrev);
+        btnNext = findViewById(R.id.btnNext);
+        btnToday = findViewById(R.id.btnToday);
+        tvRangeLabel = findViewById(R.id.tvRangeLabel);
+        sectionDay = findViewById(R.id.sectionDay);
+        sectionWeek = findViewById(R.id.sectionWeek);
+        sectionMonth = findViewById(R.id.sectionMonth);
+        tvDailyTotal = findViewById(R.id.tvDailyTotal);
+        tvDailySessions = findViewById(R.id.tvDailySessions);
+        tvDailyPercent = findViewById(R.id.tvDailyPercent);
+        tvGoalLabel = findViewById(R.id.tvGoalLabel);
+        btnEditGoal = findViewById(R.id.btnEditGoal);
+        tvGoalDetail = findViewById(R.id.tvGoalDetail);
+        progressGoal = findViewById(R.id.progressGoal);
+        tvWeeklyTotal = findViewById(R.id.tvWeeklyTotal);
+        tvWeeklyAvg = findViewById(R.id.tvWeeklyAvg);
+        tvWeeklySessions = findViewById(R.id.tvWeeklySessions);
+        weeklyChart = findViewById(R.id.weeklyChart);
+        tvMonthlyTotal = findViewById(R.id.tvMonthlyTotal);
+        tvMonthlyDays = findViewById(R.id.tvMonthlyDays);
+        tvMonthlyAvg = findViewById(R.id.tvMonthlyAvg);
+        monthlyChart = findViewById(R.id.monthlyChart);
+        tvMonthlyBest = findViewById(R.id.tvMonthlyBest);
         // NOTE: the AdView is created in code (not inflated from XML).
         // An XML AdView already has its adSize/adUnitId set from attributes, and calling
         // setAdSize()/setAdUnitId() again makes the Mobile Ads SDK throw IllegalStateException.
@@ -253,6 +337,28 @@ public class MainActivity extends Activity {
 
         btnRewarded.setOnClickListener(v -> onRewardClicked());
         tvBannerOffInfo.setOnClickListener(v -> turnBannerOn());
+
+        // v0.3: top-level tabs & report controls (모두 예외 보호)
+        mainTabTimer.setOnClickListener(v -> {
+            try {
+                setScreen(SCREEN_TIMER);
+            } catch (Throwable ignored) {
+            }
+        });
+        mainTabReport.setOnClickListener(v -> {
+            try {
+                setScreen(SCREEN_REPORT);
+            } catch (Throwable ignored) {
+            }
+        });
+        segDay.setOnClickListener(v -> selectReportMode(REP_DAY));
+        segWeek.setOnClickListener(v -> selectReportMode(REP_WEEK));
+        segMonth.setOnClickListener(v -> selectReportMode(REP_MONTH));
+        btnPrev.setOnClickListener(v -> moveReportPeriod(-1));
+        btnNext.setOnClickListener(v -> moveReportPeriod(1));
+        btnToday.setOnClickListener(v -> goReportToday());
+        btnEditGoal.setOnClickListener(v -> showGoalDialog());
+        tvGoalLabel.setOnClickListener(v -> showGoalDialog());
     }
 
     // ---------------------------------------------------------------- timer logic
@@ -426,34 +532,39 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------------------------------------------------------- today stats
+    // ---------------------------------------------------------------- study history (v0.3)
 
     private String todayKey() {
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        return dateKey(Calendar.getInstance());
     }
 
-    private void ensureToday() {
-        String today = todayKey();
-        if (!today.equals(prefs.getString(KEY_STAT_DATE, ""))) {
-            prefs.edit()
-                    .putString(KEY_STAT_DATE, today)
-                    .putInt(KEY_STAT_SECONDS, 0)
-                    .putInt(KEY_STAT_SESSIONS, 0)
-                    .apply();
-        }
+    private String dateKey(Calendar c) {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.getTime());
     }
 
+    /** 오늘 날짜의 순공시간에 더하고 오늘 요약·리포트 화면을 갱신합니다. */
     private void addStudySeconds(int seconds) {
         if (seconds <= 0) return;
-        ensureToday();
-        int current = prefs.getInt(KEY_STAT_SECONDS, 0);
-        prefs.edit().putInt(KEY_STAT_SECONDS, current + seconds).apply();
+        history.addSeconds(todayKey(), seconds);
+        refreshAfterRecord();
     }
 
+    /** 오늘 날짜의 완료 세션 수에 더합니다. */
     private void addSession() {
-        ensureToday();
-        int current = prefs.getInt(KEY_STAT_SESSIONS, 0);
-        prefs.edit().putInt(KEY_STAT_SESSIONS, current + 1).apply();
+        history.addSession(todayKey());
+        refreshAfterRecord();
+    }
+
+    private void refreshAfterRecord() {
+        try {
+            if (tvTodayTotal != null && history != null) {
+                String today = todayKey();
+                tvTodayTotal.setText(formatTotal(history.getSeconds(today)));
+                tvTodaySessions.setText(history.getSessions(today) + "회");
+            }
+            if (screen == SCREEN_REPORT) refreshReport();
+        } catch (Throwable ignored) {
+        }
     }
 
     // ---------------------------------------------------------------- rendering
@@ -497,10 +608,11 @@ public class MainActivity extends Activity {
         btnPause.setEnabled(running);
         btnPause.setAlpha(running ? 1f : 0.4f);
 
-        ensureToday();
-        tvTodayTotal.setText(formatTotal(prefs.getInt(KEY_STAT_SECONDS, 0)));
-        tvTodaySessions.setText(prefs.getInt(KEY_STAT_SESSIONS, 0) + "회");
+        String today = todayKey();
+        tvTodayTotal.setText(formatTotal(history.getSeconds(today)));
+        tvTodaySessions.setText(history.getSessions(today) + "회");
 
+        updateScreenUi();
         updateAdUi();
     }
 
@@ -560,17 +672,347 @@ public class MainActivity extends Activity {
         return String.format(Locale.US, "%02d:%02d", m, s);
     }
 
-    private String formatTotal(int seconds) {
-        int totalMin = Math.max(0, seconds) / 60;
-        if (totalMin < 60) {
+    private String formatTotal(long seconds) {
+        long totalMin = Math.max(0L, seconds) / 60L;
+        if (totalMin < 60L) {
             return totalMin + "분";
         }
-        int h = totalMin / 60;
-        int m = totalMin % 60;
-        if (m == 0) {
+        long h = totalMin / 60L;
+        long m = totalMin % 60L;
+        if (m == 0L) {
             return h + "시간";
         }
         return h + "시간 " + m + "분";
+    }
+
+    // ---------------------------------------------------------------- report (v0.3)
+
+    private void setScreen(int newScreen) {
+        try {
+            if (newScreen != SCREEN_TIMER && newScreen != SCREEN_REPORT) return;
+            screen = newScreen;
+            updateScreenUi();
+            if (screen == SCREEN_REPORT) {
+                clampReportCursor();
+                refreshReport();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void updateScreenUi() {
+        try {
+            boolean timer = screen == SCREEN_TIMER;
+            styleTab(mainTabTimer, timer);
+            styleTab(mainTabReport, !timer);
+            if (timerContent != null) {
+                timerContent.setVisibility(timer ? View.VISIBLE : View.GONE);
+            }
+            if (reportContent != null) {
+                reportContent.setVisibility(timer ? View.GONE : View.VISIBLE);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void selectReportMode(int newMode) {
+        try {
+            if (newMode != REP_DAY && newMode != REP_WEEK && newMode != REP_MONTH) return;
+            reportMode = newMode;
+            refreshReport();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void goReportToday() {
+        try {
+            reportCursor.setTimeInMillis(System.currentTimeMillis());
+            refreshReport();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void moveReportPeriod(int delta) {
+        try {
+            Calendar today = Calendar.getInstance();
+            if (reportMode == REP_DAY) {
+                reportCursor.add(Calendar.DAY_OF_MONTH, delta);
+            } else if (reportMode == REP_WEEK) {
+                reportCursor.add(Calendar.DAY_OF_MONTH, delta * 7);
+            } else {
+                int day = reportCursor.get(Calendar.DAY_OF_MONTH);
+                reportCursor.set(Calendar.DAY_OF_MONTH, 1);
+                reportCursor.add(Calendar.MONTH, delta);
+                int max = reportCursor.getActualMaximum(Calendar.DAY_OF_MONTH);
+                reportCursor.set(Calendar.DAY_OF_MONTH, Math.min(day, max));
+            }
+            // 미래 기간은 보지 않고 현재 기간으로 고정합니다.
+            if (isAfterCurrent(today)) {
+                reportCursor.setTimeInMillis(today.getTimeInMillis());
+            }
+            refreshReport();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void clampReportCursor() {
+        try {
+            Calendar today = Calendar.getInstance();
+            if (isAfterCurrent(today)) {
+                reportCursor.setTimeInMillis(today.getTimeInMillis());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean isAfterCurrent(Calendar today) {
+        if (reportMode == REP_DAY) {
+            return dateKey(reportCursor).compareTo(dateKey(today)) > 0;
+        }
+        if (reportMode == REP_WEEK) {
+            return dateKey(mondayOf(reportCursor)).compareTo(dateKey(mondayOf(today))) > 0;
+        }
+        int ay = reportCursor.get(Calendar.YEAR);
+        int am = reportCursor.get(Calendar.MONTH);
+        int ty = today.get(Calendar.YEAR);
+        int tm = today.get(Calendar.MONTH);
+        return ay > ty || (ay == ty && am > tm);
+    }
+
+    private boolean isCurrentPeriod(Calendar today) {
+        if (reportMode == REP_DAY) {
+            return dateKey(reportCursor).equals(dateKey(today));
+        }
+        if (reportMode == REP_WEEK) {
+            return dateKey(mondayOf(reportCursor)).equals(dateKey(mondayOf(today)));
+        }
+        return reportCursor.get(Calendar.YEAR) == today.get(Calendar.YEAR)
+                && reportCursor.get(Calendar.MONTH) == today.get(Calendar.MONTH);
+    }
+
+    /** 해당 날짜가 속한 주의 월요일(00:00)을 돌려줍니다. (주간은 월~일) */
+    private Calendar mondayOf(Calendar c) {
+        Calendar m = (Calendar) c.clone();
+        m.set(Calendar.HOUR_OF_DAY, 0);
+        m.set(Calendar.MINUTE, 0);
+        m.set(Calendar.SECOND, 0);
+        m.set(Calendar.MILLISECOND, 0);
+        int dow = m.get(Calendar.DAY_OF_WEEK); // SUNDAY=1 … SATURDAY=7
+        int offset = (dow - Calendar.MONDAY + 7) % 7;
+        m.add(Calendar.DAY_OF_MONTH, -offset);
+        return m;
+    }
+
+    private void refreshReport() {
+        try {
+            styleTab(segDay, reportMode == REP_DAY);
+            styleTab(segWeek, reportMode == REP_WEEK);
+            styleTab(segMonth, reportMode == REP_MONTH);
+            sectionDay.setVisibility(reportMode == REP_DAY ? View.VISIBLE : View.GONE);
+            sectionWeek.setVisibility(reportMode == REP_WEEK ? View.VISIBLE : View.GONE);
+            sectionMonth.setVisibility(reportMode == REP_MONTH ? View.VISIBLE : View.GONE);
+
+            Calendar today = Calendar.getInstance();
+            boolean current = isCurrentPeriod(today);
+            btnNext.setEnabled(!current);
+            btnNext.setAlpha(current ? 0.3f : 1f);
+            btnToday.setVisibility(current ? View.GONE : View.VISIBLE);
+
+            if (reportMode == REP_DAY) {
+                renderReportDay(today);
+            } else if (reportMode == REP_WEEK) {
+                renderReportWeek(today);
+            } else {
+                renderReportMonth(today);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void renderReportDay(Calendar today) {
+        Calendar c = (Calendar) reportCursor.clone();
+        boolean isToday = dateKey(c).equals(dateKey(today));
+        tvRangeLabel.setText(formatDayLabel(c, today, isToday));
+
+        String key = dateKey(c);
+        long seconds = history.getSeconds(key);
+        int sessions = history.getSessions(key);
+        int goalMin = getGoalMinutes();
+        long goalSec = goalMin * 60L;
+        int percent = goalSec > 0 ? (int) Math.min(100L, seconds * 100L / goalSec) : 0;
+
+        tvDailyTotal.setText(formatTotal(seconds));
+        tvDailySessions.setText(sessions + "회");
+        tvDailyPercent.setText(percent + "%");
+        tvDailyPercent.setTextColor(getColor(percent >= 100 ? R.color.accent : R.color.text_primary));
+        tvGoalLabel.setText("일일 목표 " + formatTotal(goalSec) + " · " + percent + "%");
+        progressGoal.setProgress(percent);
+        String detail = formatTotal(seconds) + " / " + formatTotal(goalSec);
+        if (goalSec > 0 && seconds >= goalSec) {
+            detail = detail + " · " + getString(R.string.report_goal_done);
+        }
+        tvGoalDetail.setText(detail);
+    }
+
+    private String formatDayLabel(Calendar c, Calendar today, boolean isToday) {
+        StringBuilder sb = new StringBuilder();
+        if (c.get(Calendar.YEAR) != today.get(Calendar.YEAR)) {
+            sb.append(c.get(Calendar.YEAR)).append("년 ");
+        }
+        sb.append(c.get(Calendar.MONTH) + 1).append("월 ")
+                .append(c.get(Calendar.DAY_OF_MONTH)).append("일 (")
+                .append(DOW_KOR[c.get(Calendar.DAY_OF_WEEK) - 1]).append(")");
+        if (isToday) sb.append(" · 오늘");
+        return sb.toString();
+    }
+
+    private void renderReportWeek(Calendar today) {
+        Calendar monday = mondayOf(reportCursor);
+        Calendar todayMonday = mondayOf(today);
+        boolean isThisWeek = dateKey(monday).equals(dateKey(todayMonday));
+
+        Calendar sunday = (Calendar) monday.clone();
+        sunday.add(Calendar.DAY_OF_MONTH, 6);
+        tvRangeLabel.setText(formatWeekRange(monday, sunday, isThisWeek));
+
+        String todayKeyStr = dateKey(today);
+        long[] values = new long[7];
+        long total = 0L;
+        int sessions = 0;
+        int highlight = -1;
+        for (int i = 0; i < 7; i++) {
+            Calendar d = (Calendar) monday.clone();
+            d.add(Calendar.DAY_OF_MONTH, i);
+            String key = dateKey(d);
+            values[i] = history.getSeconds(key);
+            sessions += history.getSessions(key);
+            total += values[i];
+            if (key.equals(todayKeyStr)) highlight = i;
+        }
+        // 이번 주는 지난 날짜 수(오늘 포함)로, 지난 주는 7일로 나눕니다.
+        int divisor = isThisWeek ? (highlight >= 0 ? highlight + 1 : 7) : 7;
+        long avg = divisor > 0 ? total / divisor : 0L;
+
+        tvWeeklyTotal.setText(formatTotal(total));
+        tvWeeklyAvg.setText(formatTotal(avg));
+        tvWeeklySessions.setText(sessions + "회");
+        weeklyChart.setData(WEEKDAY_LABELS, values, highlight);
+    }
+
+    private String formatWeekRange(Calendar mon, Calendar sun, boolean isThisWeek) {
+        StringBuilder sb = new StringBuilder();
+        if (mon.get(Calendar.YEAR) != sun.get(Calendar.YEAR)) {
+            sb.append(mon.get(Calendar.YEAR)).append("년 ");
+        }
+        sb.append(mon.get(Calendar.MONTH) + 1).append("월 ")
+                .append(mon.get(Calendar.DAY_OF_MONTH)).append("일 ~ ");
+        if (mon.get(Calendar.MONTH) != sun.get(Calendar.MONTH)) {
+            sb.append(sun.get(Calendar.MONTH) + 1).append("월 ");
+        }
+        sb.append(sun.get(Calendar.DAY_OF_MONTH)).append("일");
+        if (isThisWeek) sb.append(" · 이번 주");
+        return sb.toString();
+    }
+
+    private void renderReportMonth(Calendar today) {
+        Calendar c = (Calendar) reportCursor.clone();
+        int year = c.get(Calendar.YEAR);
+        int month = c.get(Calendar.MONTH);
+        boolean isThisMonth = year == today.get(Calendar.YEAR) && month == today.get(Calendar.MONTH);
+        tvRangeLabel.setText(year + "년 " + (month + 1) + "월" + (isThisMonth ? " · 이번 달" : ""));
+
+        int daysInMonth = c.getActualMaximum(Calendar.DAY_OF_MONTH);
+        Calendar day = (Calendar) c.clone();
+        day.set(Calendar.DAY_OF_MONTH, 1);
+        int firstDow = day.get(Calendar.DAY_OF_WEEK); // SUNDAY=1 … SATURDAY=7
+        int offsetMon = (firstDow - Calendar.MONDAY + 7) % 7; // 1일이 월요일이면 0
+        int numWeeks = ((offsetMon + daysInMonth - 1) / 7) + 1; // 4~6
+
+        long[] weekTotals = new long[numWeeks];
+        long total = 0L;
+        int studyDays = 0;
+        int bestDay = 0;
+        long bestSec = 0L;
+
+        for (int d = 1; d <= daysInMonth; d++) {
+            day.set(Calendar.DAY_OF_MONTH, d);
+            long sec = history.getSeconds(dateKey(day));
+            int wi = Math.min(numWeeks - 1, Math.max(0, (offsetMon + d - 1) / 7));
+            weekTotals[wi] += sec;
+            total += sec;
+            if (sec > 0L) studyDays++;
+            if (sec > bestSec) {
+                bestSec = sec;
+                bestDay = d;
+            }
+        }
+        // 이번 달은 오늘까지의 날짜 수로, 지난 달은 그 달 전체 일수로 나눕니다.
+        int divisor = isThisMonth ? today.get(Calendar.DAY_OF_MONTH) : daysInMonth;
+        long avg = divisor > 0 ? total / divisor : 0L;
+
+        tvMonthlyTotal.setText(formatTotal(total));
+        tvMonthlyDays.setText(studyDays + "일");
+        tvMonthlyAvg.setText(formatTotal(avg));
+
+        String[] labels = new String[numWeeks];
+        for (int i = 0; i < numWeeks; i++) {
+            labels[i] = (i + 1) + "주";
+        }
+        int highlight = -1;
+        if (isThisMonth) {
+            int td = today.get(Calendar.DAY_OF_MONTH);
+            highlight = Math.min(numWeeks - 1, Math.max(0, (offsetMon + td - 1) / 7));
+        }
+        monthlyChart.setData(labels, weekTotals, highlight);
+
+        if (bestSec > 0L) {
+            tvMonthlyBest.setText(getString(R.string.report_monthly_best_prefix)
+                    + (month + 1) + "월 " + bestDay + "일 · " + formatTotal(bestSec));
+        } else {
+            tvMonthlyBest.setText(R.string.report_monthly_best_empty);
+        }
+    }
+
+    private int getGoalMinutes() {
+        int min = DEFAULT_GOAL_MINUTES;
+        try {
+            min = prefs.getInt(KEY_GOAL_MINUTES, DEFAULT_GOAL_MINUTES);
+        } catch (Throwable ignored) {
+        }
+        if (min < 5) min = 5;
+        if (min > 24 * 60) min = 24 * 60;
+        return min;
+    }
+
+    private void showGoalDialog() {
+        try {
+            int current = getGoalMinutes();
+            int checked = -1;
+            for (int i = 0; i < GOAL_OPTIONS_MIN.length; i++) {
+                if (GOAL_OPTIONS_MIN[i] == current) {
+                    checked = i;
+                    break;
+                }
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.report_goal_dialog_title)
+                    .setSingleChoiceItems(GOAL_OPTIONS_LABEL, checked, (dialog, which) -> {
+                        try {
+                            if (which >= 0 && which < GOAL_OPTIONS_MIN.length) {
+                                prefs.edit().putInt(KEY_GOAL_MINUTES, GOAL_OPTIONS_MIN[which]).apply();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                        try {
+                            dialog.dismiss();
+                        } catch (Throwable ignored) {
+                        }
+                        refreshReport();
+                    })
+                    .setNegativeButton(R.string.report_cancel, null)
+                    .show();
+        } catch (Throwable ignored) {
+        }
     }
 
     // ---------------------------------------------------------------- finish alarm
