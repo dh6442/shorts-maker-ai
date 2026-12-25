@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">공부 타이머</string>
-    <string name="app_version">v0.1</string>
+    <string name="app_version">v0.2</string>
     <string name="app_subtitle">집중에만 집중하세요</string>
 
     <string name="today_total_label">오늘 순공</string>
@@ -25,4 +25,10 @@
     <string name="reward_banner_off">🎬 광고 보고 24시간 배너 끄기</string>
 
     <string name="ad_frame_desc">광고 배너 영역</string>
+
+    <string name="crash_notice">⚠ 지난 실행 오류 기록 보기</string>
+    <string name="crash_dialog_title">지난 실행 오류</string>
+    <string name="crash_copy">복사</string>
+    <string name="crash_clear">기록 삭제</string>
+    <string name="crash_close">닫기</string>
 </resources>

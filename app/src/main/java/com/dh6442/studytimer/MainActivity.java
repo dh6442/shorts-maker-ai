@@ -1,6 +1,9 @@
 package com.dh6442.studytimer;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -20,12 +23,14 @@ import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdRequest;
 import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
@@ -88,12 +93,16 @@ public class MainActivity extends Activity {
     private TextView btnRewarded;
     private TextView tvBannerOffInfo;
     private LinearLayout adContainer;
+    private FrameLayout adFrame;
     private AdView adView;
+    private TextView tvCrashNotice;
 
     // Ads
     private RewardedAd rewardedAd;
     private boolean rewardedLoading = false;
     private boolean adsInitialized = false;
+    private boolean bannerRequested = false;
+    private boolean bannerFailed = false;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -108,13 +117,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashLog.install(getApplicationContext());
         getWindow().setStatusBarColor(Color.parseColor("#0B0F14"));
         getWindow().setNavigationBarColor(Color.parseColor("#0B0F14"));
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         bindViews();
-        applyInsets();
+        try {
+            applyInsets();
+        } catch (Throwable ignored) {
+        }
         ensureToday();
 
         mode = prefs.getInt(KEY_MODE, MODE_POMODORO);
@@ -126,6 +139,7 @@ public class MainActivity extends Activity {
         switchKeepOn.setChecked(prefs.getBoolean(KEY_KEEP_ON, true));
         setupListeners();
         updateUi();
+        setupCrashNotice();
         setupAds();
     }
 
@@ -158,6 +172,10 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacks(ticker);
+        try {
+            if (adView != null) adView.destroy();
+        } catch (Throwable ignored) {
+        }
     }
 
     // ---------------------------------------------------------------- views
@@ -181,7 +199,11 @@ public class MainActivity extends Activity {
         btnRewarded = findViewById(R.id.btnRewarded);
         tvBannerOffInfo = findViewById(R.id.tvBannerOffInfo);
         adContainer = findViewById(R.id.adContainer);
-        adView = findViewById(R.id.adView);
+        adFrame = findViewById(R.id.adFrame);
+        tvCrashNotice = findViewById(R.id.tvCrashNotice);
+        // NOTE: the AdView is created in code (not inflated from XML).
+        // An XML AdView already has its adSize/adUnitId set from attributes, and calling
+        // setAdSize()/setAdUnitId() again makes the Mobile Ads SDK throw IllegalStateException.
     }
 
     private void applyInsets() {
@@ -557,7 +579,10 @@ public class MainActivity extends Activity {
         String msg = focusDone
                 ? "집중 완료! 5분 휴식하세요 🎉"
                 : "휴식 끝! 다시 집중해 볼까요?";
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        try {
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        } catch (Throwable ignored) {
+        }
         playAlarm();
     }
 
@@ -602,69 +627,162 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- AdMob
 
+    /**
+     * Ads are optional extras: the study timer must keep working even if the Mobile Ads
+     * SDK, the network or the Play services are in a bad state, so every ad entry point is
+     * wrapped in try/catch (Throwable) as well.
+     */
     private void setupAds() {
-        MobileAds.initialize(this, status -> {
-            adsInitialized = true;
-            runOnUiThread(this::loadRewarded);
-        });
-        adView.post(this::loadBanner);
+        try {
+            MobileAds.initialize(this, status -> {
+                adsInitialized = true;
+                try {
+                    runOnUiThread(() -> {
+                        try {
+                            loadRewarded();
+                        } catch (Throwable ignored) {
+                        }
+                    });
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (adFrame != null) {
+                adFrame.post(() -> {
+                    try {
+                        loadBanner();
+                    } catch (Throwable t) {
+                        bannerFailed = true;
+                        updateAdUi();
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
         updateAdUi();
     }
 
+    /**
+     * Creates the banner AdView in code and sets its size and unit id exactly once.
+     * (The v0.1 crash came from inflating AdView from XML with ads:adSize / ads:adUnitId and
+     * then calling setAdSize()/setAdUnitId() again: the SDK throws IllegalStateException
+     * "The ad size can only be set once on AdView.") 
+     */
     private void loadBanner() {
-        if (adView == null) return;
-        View frame = findViewById(R.id.adFrame);
-        int widthPx = frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight();
-        if (widthPx <= 0) {
-            widthPx = getResources().getDisplayMetrics().widthPixels - dp(16);
+        if (adFrame == null || bannerRequested) return;
+        bannerRequested = true;
+        try {
+            if (adView == null) {
+                AdView view = new AdView(this);
+                view.setAdUnitId(getString(R.string.admob_banner_unit_id));
+                view.setAdSize(resolveBannerSize());
+                view.setAdListener(new AdListener() {
+                    @Override
+                    public void onAdLoaded() {
+                        bannerFailed = false;
+                        updateAdUi();
+                    }
+
+                    @Override
+                    public void onAdFailedToLoad(LoadAdError adError) {
+                        bannerFailed = true;
+                        updateAdUi();
+                    }
+                });
+                adView = view;
+                adFrame.addView(view);
+            }
+            adView.loadAd(new AdRequest.Builder().build());
+        } catch (Throwable t) {
+            bannerFailed = true;
+            updateAdUi();
         }
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int widthDp = Math.max(1, (int) (widthPx / dm.density));
-        AdSize adSize = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp);
-        adView.setAdSize(adSize);
-        adView.setAdUnitId(getString(R.string.admob_banner_unit_id));
-        adView.loadAd(new AdRequest.Builder().build());
+    }
+
+    private AdSize resolveBannerSize() {
+        try {
+            int widthPx = 0;
+            if (adFrame != null) {
+                widthPx = adFrame.getWidth() - adFrame.getPaddingLeft() - adFrame.getPaddingRight();
+            }
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            if (widthPx <= 0) {
+                widthPx = dm.widthPixels - dp(16);
+            }
+            int widthDp = Math.max(1, (int) (widthPx / dm.density));
+            AdSize adaptive = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp);
+            if (adaptive != null && adaptive.getWidth() > 0) {
+                return adaptive;
+            }
+        } catch (Throwable ignored) {
+        }
+        return AdSize.BANNER;
     }
 
     private void loadRewarded() {
         if (!adsInitialized || rewardedAd != null || rewardedLoading) return;
         rewardedLoading = true;
-        RewardedAd.load(this,
-                getString(R.string.admob_rewarded_unit_id),
-                new AdRequest.Builder().build(),
-                new RewardedAdLoadCallback() {
-                    @Override
-                    public void onAdLoaded(RewardedAd ad) {
-                        rewardedLoading = false;
-                        rewardedAd = ad;
-                        rewardedAd.setFullScreenContentCallback(new FullScreenContentCallback() {
-                            @Override
-                            public void onAdDismissedFullScreenContent() {
-                                rewardedAd = null;
-                                loadRewarded();
-                            }
+        try {
+            RewardedAd.load(this,
+                    getString(R.string.admob_rewarded_unit_id),
+                    new AdRequest.Builder().build(),
+                    new RewardedAdLoadCallback() {
+                        @Override
+                        public void onAdLoaded(RewardedAd ad) {
+                            rewardedLoading = false;
+                            rewardedAd = ad;
+                            try {
+                                rewardedAd.setFullScreenContentCallback(new FullScreenContentCallback() {
+                                    @Override
+                                    public void onAdDismissedFullScreenContent() {
+                                        rewardedAd = null;
+                                        safeLoadRewarded();
+                                    }
 
-                            @Override
-                            public void onAdFailedToShowFullScreenContent(AdError adError) {
-                                rewardedAd = null;
-                                loadRewarded();
+                                    @Override
+                                    public void onAdFailedToShowFullScreenContent(AdError adError) {
+                                        rewardedAd = null;
+                                        safeLoadRewarded();
+                                    }
+                                });
+                            } catch (Throwable ignored) {
                             }
-                        });
-                    }
+                        }
 
-                    @Override
-                    public void onAdFailedToLoad(LoadAdError loadAdError) {
-                        rewardedLoading = false;
-                    }
-                });
+                        @Override
+                        public void onAdFailedToLoad(LoadAdError loadAdError) {
+                            rewardedLoading = false;
+                        }
+                    });
+        } catch (Throwable t) {
+            rewardedLoading = false;
+        }
+    }
+
+    private void safeLoadRewarded() {
+        try {
+            loadRewarded();
+        } catch (Throwable ignored) {
+        }
     }
 
     private void onRewardClicked() {
-        if (rewardedAd != null) {
-            rewardedAd.show(this, rewardItem -> grantBannerOff());
-        } else {
-            Toast.makeText(this, "광고를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show();
-            loadRewarded();
+        try {
+            if (rewardedAd != null) {
+                rewardedAd.show(this, rewardItem -> {
+                    try {
+                        grantBannerOff();
+                    } catch (Throwable ignored) {
+                    }
+                });
+            } else {
+                Toast.makeText(this, "광고를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show();
+                safeLoadRewarded();
+            }
+        } catch (Throwable t) {
+            Toast.makeText(this, "광고를 표시할 수 없어요. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -682,19 +800,63 @@ public class MainActivity extends Activity {
     }
 
     private void updateAdUi() {
-        if (prefs == null || adContainer == null) return;
-        long until = prefs.getLong(KEY_BANNER_OFF_UNTIL, 0L);
-        long now = System.currentTimeMillis();
-        boolean off = now < until;
-        adContainer.setVisibility(off ? View.GONE : View.VISIBLE);
-        btnRewarded.setVisibility(off ? View.GONE : View.VISIBLE);
-        tvBannerOffInfo.setVisibility(off ? View.VISIBLE : View.GONE);
-        if (off) {
-            long mins = Math.max(1L, (until - now) / 60000L);
-            long h = mins / 60L;
-            long m = mins % 60L;
-            String left = (h > 0 ? h + "시간 " : "") + m + "분";
-            tvBannerOffInfo.setText("배너 광고 꺼짐 · 남은 시간 " + left + "\n눌러서 배너 다시 켜기");
+        try {
+            if (prefs == null || adContainer == null) return;
+            long until = prefs.getLong(KEY_BANNER_OFF_UNTIL, 0L);
+            long now = System.currentTimeMillis();
+            boolean off = now < until;
+            adContainer.setVisibility((off || bannerFailed) ? View.GONE : View.VISIBLE);
+            btnRewarded.setVisibility(off ? View.GONE : View.VISIBLE);
+            tvBannerOffInfo.setVisibility(off ? View.VISIBLE : View.GONE);
+            if (off) {
+                long mins = Math.max(1L, (until - now) / 60000L);
+                long h = mins / 60L;
+                long m = mins % 60L;
+                String left = (h > 0 ? h + "시간 " : "") + m + "분";
+                tvBannerOffInfo.setText("배너 광고 꺼짐 · 남은 시간 " + left + "\n눌러서 배너 다시 켜기");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- crash trace
+
+    /** Normal screens stay clean: the crash link only appears if a previous run crashed. */
+    private void setupCrashNotice() {
+        try {
+            if (tvCrashNotice == null || !CrashLog.has(this)) return;
+            tvCrashNotice.setVisibility(View.VISIBLE);
+            tvCrashNotice.setOnClickListener(v -> showCrashDialog());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showCrashDialog() {
+        try {
+            final String log = CrashLog.read(this);
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.crash_dialog_title)
+                    .setMessage(log)
+                    .setPositiveButton(R.string.crash_copy, (dialog, which) -> {
+                        try {
+                            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                            if (cm != null) {
+                                cm.setPrimaryClip(ClipData.newPlainText("study-timer crash", log));
+                                Toast.makeText(this, "오류 기록을 클립보드에 복사했어요.", Toast.LENGTH_SHORT).show();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    })
+                    .setNeutralButton(R.string.crash_clear, (dialog, which) -> {
+                        try {
+                            CrashLog.clear(this);
+                            if (tvCrashNotice != null) tvCrashNotice.setVisibility(View.GONE);
+                        } catch (Throwable ignored) {
+                        }
+                    })
+                    .setNegativeButton(R.string.crash_close, null)
+                    .show();
+        } catch (Throwable ignored) {
         }
     }
 
