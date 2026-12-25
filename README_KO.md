@@ -59,9 +59,31 @@ coupangPartnersUrl=
 
 ## 빌드
 
-- 로컬: Android SDK + JDK 17 + Gradle 8.9 이상에서 `gradle assembleDebug`
+- 로컬: Android SDK + JDK 17 + Gradle 8.9 (Gradle wrapper 포함: `./gradlew`)
+  - 디버그 APK: `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
+  - **Play 스토어 릴리스 AAB: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`**
 - GitHub Actions: `.github/workflows/build.yml` (push to `main` 또는 수동 실행 `workflow_dispatch`)
-  - 결과물: `app/build/outputs/apk/debug/app-debug.apk` → 아티팩트 `study-timer-v0.5-debug-apk`
+  - `assembleDebug` + `bundleRelease` 실행 → 아티팩트 `study-timer-v0.5-debug-apk`, `study-timer-v0.5-release-aab`
+
+## 릴리스 서명 · Play 스토어 `.aab` 준비
+
+Play 스토어 업로드용 **Android App Bundle(`.aab`)** 은 `release` 빌드 타입으로 만듭니다. `release`는 `minifyEnabled true` + `shrinkResources true`(R8, 규칙은 `app/proguard-rules.pro`)로 코드·리소스를 줄이고, 업로드 키가 있으면 그 키로 서명합니다.
+
+### 업로드 키 (로컬 전용 · 커밋 금지)
+- 키스토어: `keystore/study-timer-upload.jks` — `.gitignore` 대상이라 git에 올라가지 않습니다.
+- 별칭(alias): `study-timer-upload` · RSA 2048 · SHA256withRSA · 유효기간 10,000일 (2026-12-25 ~ 2054-05-12)
+- 비밀번호: Pickle 금고의 이름 있는 비밀값 **`STUDY_TIMER_KEYSTORE_PASSWORD`** 에 보관 (앱 금고 화면에서 확인)
+- ⚠ 이 키와 비밀번호를 잃으면 같은 앱을 업데이트할 수 없습니다. 안전한 곳에 반드시 백업하세요. (Play App Signing을 쓰면 업로드 키는 재설정 요청 가능)
+
+### 서명 설정 (둘 중 하나)
+1. `keystore.properties.example`을 같은 위치의 `keystore.properties`로 복사해 `storePassword`/`keyPassword`를 채웁니다. (`.gitignore` 대상)
+2. 또는 환경변수: `STUDY_TIMER_KEYSTORE_FILE`, `STUDY_TIMER_KEYSTORE_PASSWORD`, `STUDY_TIMER_KEY_ALIAS`(기본 `study-timer-upload`), `STUDY_TIMER_KEY_PASSWORD`(기본값 = storePassword)
+- 값이 없으면(예: CI) 릴리스 빌드는 디버그 키로 대신 서명하지 않고 **미서명(unsigned)** `.aab`를 만듭니다.
+- R8 keep 규칙(`app/proguard-rules.pro`): AdMob(`com.google.android.gms.ads.**`, `com.google.ads.**`), `CrashLog`, `StudyWidgetProvider`, `ReferralManager`(+ 콜백 인터페이스), `MainActivity`/`StudyTimerApp`, 커스텀 뷰(`ProgressRingView`, `BarChartView`).
+
+### 앱 아이콘
+- Play 등록용 `icon-512x512.png`(다크 네이비 + 에메랄드 타이머 링)를 기준으로 `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`(48~192 px)·`ic_launcher_round.png`(원형), adaptive icon(`mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_foreground.png`·`ic_launcher_background.png`)와 모노크롬 레이어(`drawable/ic_launcher_monochrome.xml`)를 생성해 반영했습니다. `AndroidManifest.xml`의 `android:icon`/`android:roundIcon`이 `@mipmap/...`를 가리킵니다. 생성 스크립트: 작업 공간 `play-store-assets-build/make_launcher_icons.py`
+- CI의 `study-timer-v0.1` 브랜치 워크플로(`build-apk.yml`)는 `assembleDebug`만 실행하고 `workflows` 권한이 없어 고칠 수 없어서, `app/build.gradle`에서 CI(`GITHUB_ACTIONS=true`)일 때만 `assembleDebug` → `bundleRelease`가 이어서 돌도록 묶어 두었습니다. 로컬에는 영향 없고 CI에서도 `-PskipReleaseBundle`로 끌 수 있습니다.
 
 ## 설치
 

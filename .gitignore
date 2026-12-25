@@ -1,26 +1,16 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-.env
-
-# Server media / test output
-server/media/
-server/media-test/
-
-# Android / Gradle
 .gradle/
 build/
 local.properties
 *.iml
 .idea/
 app/build/
-
-# OS
 .DS_Store
 Thumbs.db
+__pycache__/
+referral-server/data.json
 
-# temp test media
-server/media-test*/
+# Play Store upload key — never commit (~/.gitignore handles local-only signing files)
+keystore/
+keystore.properties
+*.jks
+*.keystore

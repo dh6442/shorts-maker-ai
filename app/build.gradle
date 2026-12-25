@@ -6,6 +6,25 @@ def admobRewardedUnitId = project.findProperty('admobRewardedUnitId') ?: 'ca-app
 def referralServerUrl = project.findProperty('referralServerUrl') ?: ''
 def coupangPartnersUrl = project.findProperty('coupangPartnersUrl') ?: ''
 
+// ===== 릴리스 업로드 키 (Play 스토어 .aab 서명) =====
+// 값은 아래 순서로 읽습니다.
+//   1) 루트의 keystore.properties (gitignore 대상, 로컬 전용)
+//   2) 환경변수 STUDY_TIMER_KEYSTORE_FILE / _PASSWORD / _ALIAS / _KEY_PASSWORD
+// 키스토어가 설정되어 있지 않으면(예: CI에 비밀이 없는 경우) 릴리스 빌드는
+// 디버그 키로 대신 서명하지 않고 "미서명(unsigned)" 상태로 만듭니다.
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
+def releaseStoreFilePath = keystoreProperties.getProperty('storeFile') ?: System.getenv('STUDY_TIMER_KEYSTORE_FILE') ?: ''
+def releaseStoreFile = releaseStoreFilePath ? rootProject.file(releaseStoreFilePath) : null
+def releaseStorePassword = keystoreProperties.getProperty('storePassword') ?: System.getenv('STUDY_TIMER_KEYSTORE_PASSWORD') ?: ''
+def releaseKeyAlias = keystoreProperties.getProperty('keyAlias') ?: System.getenv('STUDY_TIMER_KEY_ALIAS') ?: 'study-timer-upload'
+def releaseKeyPassword = keystoreProperties.getProperty('keyPassword') ?: System.getenv('STUDY_TIMER_KEY_PASSWORD') ?: releaseStorePassword
+def hasReleaseKeystore = releaseStoreFile != null && releaseStoreFile.isFile() && !releaseStorePassword.isEmpty()
+
 android {
     namespace 'com.dh6442.studytimer'
     compileSdk 35
@@ -26,15 +45,43 @@ android {
         resValue "string", "coupang_partners_url", "\"${coupangPartnersUrl}\""
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+            // Play Store release: code shrinking + obfuscation + unused resource removal.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// GitHub Actions 워크플로(study-timer-v0.1 브랜치의 build-apk.yml)는 `gradle assembleDebug`만
+// 실행하고, 이 연결에는 workflows 권한이 없어 그 워크플로 파일을 고칠 수 없습니다.
+// 그래서 CI(GITHUB_ACTIONS=true)에서는 assembleDebug가 끝난 뒤 bundleRelease가 이어서
+// 돌도록 묶어, 매 CI 빌드에서 릴리스 .aab 생성까지 검증되게 합니다.
+// 로컬에서는 영향이 없고, CI에서도 -PskipReleaseBundle 로 끌 수 있습니다.
+if (System.getenv('GITHUB_ACTIONS') == 'true' && !project.hasProperty('skipReleaseBundle')) {
+    tasks.matching { it.name == 'assembleDebug' }.configureEach {
+        finalizedBy 'bundleRelease'
     }
 }
 
