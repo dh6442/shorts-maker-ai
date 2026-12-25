@@ -51,7 +51,7 @@
 
     <string name="report_weekly_chart_title">요일별 공부 시간</string>
     <string name="report_monthly_chart_title">주차별 공부 시간 (1주~6주)</string>
-    <string name="report_monthly_best_prefix">최고 기록: </string>
+    <string name="report_monthly_best_prefix">최고 기록</string>
     <string name="report_monthly_best_empty">아직 이 달의 기록이 없어요</string>
 
     <string name="crash_notice">⚠ 지난 실행 오류 기록 보기</string>

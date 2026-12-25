@@ -967,7 +967,7 @@ public class MainActivity extends Activity {
 
         if (bestSec > 0L) {
             tvMonthlyBest.setText(getString(R.string.report_monthly_best_prefix)
-                    + (month + 1) + "월 " + bestDay + "일 · " + formatTotal(bestSec));
+                    + ": " + (month + 1) + "월 " + bestDay + "일 · " + formatTotal(bestSec));
         } else {
             tvMonthlyBest.setText(R.string.report_monthly_best_empty);
         }
