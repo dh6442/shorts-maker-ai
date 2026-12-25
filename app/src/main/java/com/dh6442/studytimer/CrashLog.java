@@ -44,19 +44,22 @@ final class CrashLog {
     }
 
     static void write(Context context, Thread thread, Throwable throwable) {
-        StringWriter sw = new StringWriter();
-        PrintWriter pw = new PrintWriter(sw);
-        pw.println("time: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()));
-        pw.println("thread: " + (thread != null ? thread.getName() : "?"));
-        pw.println("device: " + Build.MANUFACTURER + " " + Build.MODEL
-                + " / Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
-        throwable.printStackTrace(pw);
-        pw.flush();
-        byte[] bytes = sw.toString().getBytes(StandardCharsets.UTF_8);
-        File file = new File(context.getFilesDir(), FILE_NAME);
-        try (FileOutputStream out = new FileOutputStream(file, false)) {
-            out.write(bytes);
-            out.flush();
+        try {
+            StringWriter sw = new StringWriter();
+            PrintWriter pw = new PrintWriter(sw);
+            pw.println("time: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()));
+            pw.println("thread: " + (thread != null ? thread.getName() : "?"));
+            pw.println("device: " + Build.MANUFACTURER + " " + Build.MODEL
+                    + " / Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+            throwable.printStackTrace(pw);
+            pw.flush();
+            byte[] bytes = sw.toString().getBytes(StandardCharsets.UTF_8);
+            File file = new File(context.getFilesDir(), FILE_NAME);
+            try (FileOutputStream out = new FileOutputStream(file, false)) {
+                out.write(bytes);
+                out.flush();
+            }
+        } catch (Throwable ignored) {
         }
     }
 
