@@ -24,7 +24,7 @@ public class ProgressRingView extends View {
     private final float density;
     private float progress = 0f;
     private String timeText = "25:00";
-    private String stateText = "준비";
+    private String stateText = "";
 
     public ProgressRingView(Context context) {
         this(context, null);
@@ -37,6 +37,11 @@ public class ProgressRingView extends View {
     public ProgressRingView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         density = getResources().getDisplayMetrics().density;
+        try {
+            stateText = getContext().getString(R.string.state_ready);
+        } catch (Throwable ignored) {
+            stateText = "";
+        }
 
         trackPaint.setStyle(Paint.Style.STROKE);
         trackPaint.setStrokeWidth(16f * density);

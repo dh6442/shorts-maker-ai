@@ -67,6 +67,26 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
+            <!-- v0.4: D-Day one-line badge -->
+            <TextView
+                android:id="@+id/tvDdayBadge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_chip"
+                android:clickable="true"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:paddingTop="9dp"
+                android:paddingBottom="9dp"
+                android:singleLine="true"
+                android:text="@string/dday_badge_unset"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
             <!-- Top-level tabs: 타이머 / 리포트 (v0.3) -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -142,7 +162,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="0분"
+                            android:text="@string/unit_min_zero"
                             android:textColor="@color/accent"
                             android:textSize="20sp"
                             android:textStyle="bold" />
@@ -173,7 +193,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="0회"
+                            android:text="@string/unit_sessions_zero"
                             android:textColor="@color/text_primary"
                             android:textSize="20sp"
                             android:textStyle="bold" />
@@ -213,6 +233,21 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
+
+                <!-- v0.4: subject chips (built-in + custom, filled in code) -->
+                <HorizontalScrollView
+                    android:id="@+id/subjectScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/subjectRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
 
                 <!-- Pomodoro presets -->
                 <LinearLayout
@@ -283,7 +318,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="집중 시간 · 25분"
+                        android:text="@string/placeholder_phase"
                         android:textColor="@color/accent"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -589,7 +624,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="0분"
+                            android:text="@string/unit_min_zero"
                             android:textColor="@color/accent"
                             android:textSize="30sp"
                             android:textStyle="bold" />
@@ -618,7 +653,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="0회"
+                                    android:text="@string/unit_sessions_zero"
                                     android:textColor="@color/text_primary"
                                     android:textSize="18sp"
                                     android:textStyle="bold" />
@@ -668,7 +703,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="일일 목표 2시간"
+                                android:text="@string/placeholder_daily_goal"
                                 android:textColor="@color/text_primary"
                                 android:textSize="13sp" />
 
@@ -704,7 +739,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="0분 / 2시간"
+                            android:text="@string/placeholder_goal_detail"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -738,7 +773,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="0분"
+                            android:text="@string/unit_min_zero"
                             android:textColor="@color/accent"
                             android:textSize="30sp"
                             android:textStyle="bold" />
@@ -767,7 +802,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="0분"
+                                    android:text="@string/unit_min_zero"
                                     android:textColor="@color/text_primary"
                                     android:textSize="18sp"
                                     android:textStyle="bold" />
@@ -791,7 +826,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="0회"
+                                    android:text="@string/unit_sessions_zero"
                                     android:textColor="@color/text_primary"
                                     android:textSize="18sp"
                                     android:textStyle="bold" />
@@ -854,7 +889,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="0분"
+                            android:text="@string/unit_min_zero"
                             android:textColor="@color/accent"
                             android:textSize="30sp"
                             android:textStyle="bold" />
@@ -883,7 +918,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="0일"
+                                    android:text="@string/unit_days_zero"
                                     android:textColor="@color/text_primary"
                                     android:textSize="18sp"
                                     android:textStyle="bold" />
@@ -907,7 +942,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
-                                    android:text="0분"
+                                    android:text="@string/unit_min_zero"
                                     android:textColor="@color/text_primary"
                                     android:textSize="18sp"
                                     android:textStyle="bold" />
@@ -949,6 +984,42 @@
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- v0.4: subject breakdown for the selected period -->
+                <LinearLayout
+                    android:id="@+id/subjectReportCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/tvSubjectReportTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/report_subject_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvSubjectReportEmpty"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/report_subject_empty"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/subjectReportContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical" />
                 </LinearLayout>
             </LinearLayout>
 

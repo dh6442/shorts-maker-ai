@@ -1,7 +1,7 @@
-# ⏱️ 공부 타이머 (Study Timer) v0.3
+# ⏱️ 공부 타이머 (Study Timer) v0.4
 
 정덕현님이 안드로이드 폰에 바로 설치해 써 볼 수 있는 **초간단 공부 타이머 + 리포트** 앱입니다.
-다크/집중 테마 · 한국어 UI · Google AdMob 테스트 광고(배너 + 보상형)가 들어 있습니다.
+다크/집중 테마 · **영어(기본) / 한국어** 다국어 UI · Google AdMob 테스트 광고(배너 + 보상형)가 들어 있습니다. (v0.4부터 글로벌 출시 대비 기본 리소스는 영어, `values-ko`는 한국어)
 
 ## 주요 기능
 
@@ -20,6 +20,9 @@
   - **일간**: 선택한 날의 총 순공시간 · 완료 세션 수 · 목표 달성률, 일일 목표 프로그레스 바(기본 2시간, `목표 변경`으로 30분~5시간 선택)
   - **주간**: 월~일 이번 주 총 순공시간 · 일평균 · 완료 세션 수 + **요일별 막대그래프**(커스텀 `BarChartView`)
   - **월간**: 이번 달 총 순공시간 · 공부한 일수 · 일평균 + **주차별(1~6주) 막대그래프**와 최고 기록
+- **과목별 공부 기록 (v0.4)**: 타이머 화면 상단 과목 칩(일반 · 영어 · 자격증 · 독서 · 코딩 + `+ 추가`). 사용자 과목 추가/길게 눌러 삭제, 선택한 과목으로 날짜 × 과목별 기록 저장(기존 v0.3 기록은 일반 과목으로 유지). 리포트 아래쪽에 기간별 과목 시간·비율(%) 요약 카드.
+- **D-Day 한 줄 배지 (v0.4)**: 헤더 아래 배지(미설정 `+ D-Day 설정`, 설정 시 `D-30 · 시험명` / 당일 `D-Day · 시험명` / 지난 날 `D+3 · 시험명`). 탭하면 제목과 목표 날짜(DatePickerDialog) 설정·초기화.
+- **홈 화면 위젯 (v0.4)**: 다크 테마 `StudyWidgetProvider` — 오늘 순공시간 + D-Day(설정 시), 탭하면 앱 실행. 기록·D-Day가 바뀔 때마다 즉시 갱신.
 - **타이머 종료 알림**: 알람 스트림 비프음 2회 + 진동 패턴
 - **하단 고정 배너 광고**(Google AdMob 테스트 ID)와 **"광고 보고 24시간 배너 끄기"** 보상형 광고 버튼
   - 배너 영역(adFrame)에는 **코드에서 만든 AdView**가 들어갑니다. XML로 만든 AdView는 `ads:adSize`/`ads:adUnitId`가 이미 설정된 상태라, 코드에서 `setAdSize()`·`setAdUnitId()`를 다시 부르면 SDK가 `IllegalStateException("The ad size can only be set once on AdView.")`를 던져 앱이 즉시 종료됩니다(v0.1 튕김의 원인).
@@ -48,12 +51,23 @@ admobRewardedUnitId=ca-app-pub-3940256099942544/5224354917
 
 - 로컬: Android SDK + JDK 17 + Gradle 8.9 이상에서 `gradle assembleDebug`
 - GitHub Actions: `.github/workflows/build.yml` (push to `main` 또는 수동 실행 `workflow_dispatch`)
-  - 결과물: `app/build/outputs/apk/debug/app-debug.apk` → 아티팩트 `study-timer-v0.3-debug-apk`
+  - 결과물: `app/build/outputs/apk/debug/app-debug.apk` → 아티팩트 `study-timer-v0.4-debug-apk`
 
 ## 설치
 
 1. 폰에서 APK를 엽니다. (출처를 알 수 없는 앱 설치 허용 필요)
 2. 앱 이름: **공부 타이머** · 패키지: `com.dh6442.studytimer`
+
+## v0.4 기준
+
+- `versionName 0.4` / `versionCode 4`
+- **v0.3 → v0.4 추가: 과목·D-Day·위젯·글로벌화**
+  - `StudyHistoryStore` 확장: 날짜 × 과목별 순공시간/세션(`sub_s_<날짜>_<과목>`, `sub_c_<날짜>_<과목>`), 사용자 과목 목록(`custom_subjects` JSON), 선택 과목(`selected_subject`). 기존 v0.3 합계(`s_`, `c_`)는 그대로 두고 과목 미지정분은 기본 과목(`general`)으로 계산해 손실 없이 유지. 과목 삭제 시 기록은 기본 과목으로 이동.
+  - `MainActivity` · `activity_main.xml`: D-Day 한 줄 배지(`tvDdayBadge`), 가로 스크롤 과목 칩(`subjectRow`, `+ 추가`), 리포트 하단 과목별 요약 카드(`subjectReportContainer`, 시간·비율%·진행 바).
+  - 신규 `StudyFormat`: 단위·세션/일수 복수형(`plurals`)·날짜 패턴·D-Day 계산을 로케일 리소스 기반으로 처리.
+  - 신규 `StudyWidgetProvider` + `res/layout/widget_study.xml` + `res/xml/study_widget_info.xml`: 다크 홈 화면 위젯(오늘 순공시간·D-Day·탭 실행). 매니페스트에 `APPWIDGET_UPDATE` receiver 등록, 기록 갱신 시 `AppWidgetManager.updateAppWidget` 즉시 호출.
+  - 다국어: `res/values/strings.xml` 영어 기본, `res/values-ko/strings.xml` 한국어 전체 번역(문자열 131키 동일). 코드·레이아웃 하드코딩 한국어 제거(`BarChartView`, `ProgressRingView` 포함).
+  - 신규 기능(과목 추가/삭제, D-Day DatePicker, 위젯 갱신, 다국어 포맷) 모두 try/catch 보호.
 
 ## v0.3 기준
 

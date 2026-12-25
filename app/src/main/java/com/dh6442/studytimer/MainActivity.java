@@ -2,6 +2,7 @@ package com.dh6442.studytimer;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -19,10 +20,16 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -42,7 +49,10 @@ import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -68,9 +78,6 @@ public class MainActivity extends Activity {
     private static final int REP_WEEK = 1;
     private static final int REP_MONTH = 2;
     private static final int[] GOAL_OPTIONS_MIN = {30, 60, 90, 120, 180, 240, 300};
-    private static final String[] GOAL_OPTIONS_LABEL = {"30분", "1시간", "1시간 30분", "2시간", "3시간", "4시간", "5시간"};
-    private static final String[] WEEKDAY_LABELS = {"월", "화", "수", "목", "금", "토", "일"};
-    private static final String[] DOW_KOR = {"일", "월", "화", "수", "목", "금", "토"};
 
     private SharedPreferences prefs;
     private StudyHistoryStore history;
@@ -109,6 +116,14 @@ public class MainActivity extends Activity {
     private FrameLayout adFrame;
     private AdView adView;
     private TextView tvCrashNotice;
+
+    // v0.4: D-Day badge, subject chips & subject report
+    private TextView tvDdayBadge;
+    private LinearLayout subjectRow;
+    private LinearLayout subjectReportContainer;
+    private TextView tvSubjectReportEmpty;
+    private List<StudyHistoryStore.Subject> subjects = new ArrayList<>();
+    private String selectedSubjectId = StudyHistoryStore.SUBJECT_GENERAL;
 
     // Report views (v0.3)
     private TextView mainTabTimer;
@@ -190,6 +205,8 @@ public class MainActivity extends Activity {
 
         switchKeepOn.setChecked(prefs.getBoolean(KEY_KEEP_ON, true));
         setupListeners();
+        setupSubjects();
+        setupDdayBadge();
         updateUi();
         setupCrashNotice();
         setupAds();
@@ -202,6 +219,11 @@ public class MainActivity extends Activity {
         if (screen == SCREEN_REPORT) refreshReport();
         updateKeepScreenOn();
         scheduleTick();
+        try {
+            updateDdayBadge();
+            StudyWidgetProvider.updateAllWidgets(this);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -253,6 +275,12 @@ public class MainActivity extends Activity {
         adContainer = findViewById(R.id.adContainer);
         adFrame = findViewById(R.id.adFrame);
         tvCrashNotice = findViewById(R.id.tvCrashNotice);
+
+        // v0.4 views
+        tvDdayBadge = findViewById(R.id.tvDdayBadge);
+        subjectRow = findViewById(R.id.subjectRow);
+        subjectReportContainer = findViewById(R.id.subjectReportContainer);
+        tvSubjectReportEmpty = findViewById(R.id.tvSubjectReportEmpty);
 
         // v0.3 report views
         mainTabTimer = findViewById(R.id.mainTabTimer);
@@ -359,6 +387,16 @@ public class MainActivity extends Activity {
         btnToday.setOnClickListener(v -> goReportToday());
         btnEditGoal.setOnClickListener(v -> showGoalDialog());
         tvGoalLabel.setOnClickListener(v -> showGoalDialog());
+
+        // v0.4: D-Day badge
+        if (tvDdayBadge != null) {
+            tvDdayBadge.setOnClickListener(v -> {
+                try {
+                    showDdayDialog();
+                } catch (Throwable ignored) {
+                }
+            });
+        }
     }
 
     // ---------------------------------------------------------------- timer logic
@@ -542,17 +580,23 @@ public class MainActivity extends Activity {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.getTime());
     }
 
-    /** 오늘 날짜의 순공시간에 더하고 오늘 요약·리포트 화면을 갱신합니다. */
+    /** 오늘 날짜의 순공시간에 선택된 과목으로 더하고 오늘 요약·리포트·위젯을 갱신합니다. */
     private void addStudySeconds(int seconds) {
         if (seconds <= 0) return;
-        history.addSeconds(todayKey(), seconds);
-        refreshAfterRecord();
+        try {
+            history.addSubjectSeconds(todayKey(), safeSelectedSubjectId(), seconds);
+            refreshAfterRecord();
+        } catch (Throwable ignored) {
+        }
     }
 
-    /** 오늘 날짜의 완료 세션 수에 더합니다. */
+    /** 오늘 날짜의 완료 세션 수를 선택된 과목으로 더합니다. */
     private void addSession() {
-        history.addSession(todayKey());
-        refreshAfterRecord();
+        try {
+            history.addSubjectSession(todayKey(), safeSelectedSubjectId());
+            refreshAfterRecord();
+        } catch (Throwable ignored) {
+        }
     }
 
     private void refreshAfterRecord() {
@@ -560,11 +604,22 @@ public class MainActivity extends Activity {
             if (tvTodayTotal != null && history != null) {
                 String today = todayKey();
                 tvTodayTotal.setText(formatTotal(history.getSeconds(today)));
-                tvTodaySessions.setText(history.getSessions(today) + "회");
+                tvTodaySessions.setText(StudyFormat.formatSessions(this, history.getSessions(today)));
             }
             if (screen == SCREEN_REPORT) refreshReport();
+            StudyWidgetProvider.updateAllWidgets(this);
         } catch (Throwable ignored) {
         }
+    }
+
+    private String safeSelectedSubjectId() {
+        try {
+            for (StudyHistoryStore.Subject sub : subjects) {
+                if (sub.id.equals(selectedSubjectId)) return selectedSubjectId;
+            }
+        } catch (Throwable ignored) {
+        }
+        return StudyHistoryStore.SUBJECT_GENERAL;
     }
 
     // ---------------------------------------------------------------- rendering
@@ -590,14 +645,14 @@ public class MainActivity extends Activity {
                     : Math.max(0L, pomoRemainingMs);
             renderPomodoro(remaining);
             tvPhase.setText(phaseBreak
-                    ? "휴식 시간 · 5분"
-                    : "집중 시간 · " + PRESETS[presetIndex] + "분");
+                    ? getString(R.string.phase_break, BREAK_SECONDS / 60)
+                    : getString(R.string.phase_focus, PRESETS[presetIndex]));
             tvPhase.setTextColor(getColor(phaseBreak ? R.color.accent_break : R.color.accent));
             btnSkipBreak.setVisibility(phaseBreak ? View.VISIBLE : View.GONE);
         } else {
             long elapsed = swAccumMs + (swRunning ? SystemClock.elapsedRealtime() - swChunkStart : 0L);
             renderStopwatch(elapsed);
-            tvPhase.setText("자유 스톱워치 · 순공시간 측정");
+            tvPhase.setText(R.string.phase_stopwatch);
             tvPhase.setTextColor(getColor(R.color.accent_stopwatch));
             btnSkipBreak.setVisibility(View.GONE);
         }
@@ -610,7 +665,7 @@ public class MainActivity extends Activity {
 
         String today = todayKey();
         tvTodayTotal.setText(formatTotal(history.getSeconds(today)));
-        tvTodaySessions.setText(history.getSessions(today) + "회");
+        tvTodaySessions.setText(StudyFormat.formatSessions(this, history.getSessions(today)));
 
         updateScreenUi();
         updateAdUi();
@@ -631,11 +686,11 @@ public class MainActivity extends Activity {
         ring.setTimeText(formatClock(seconds));
         String state;
         if (pomoRunning) {
-            state = phaseBreak ? "휴식 중" : "집중 중";
+            state = getString(phaseBreak ? R.string.state_break_running : R.string.state_focus_running);
         } else if (remainingMs >= totalMs) {
-            state = phaseBreak ? "휴식 준비" : "집중 준비";
+            state = getString(phaseBreak ? R.string.state_break_ready : R.string.state_focus_ready);
         } else {
-            state = "일시정지";
+            state = getString(R.string.state_paused);
         }
         ring.setStateText(state);
     }
@@ -646,11 +701,11 @@ public class MainActivity extends Activity {
         ring.setTimeText(formatStopwatch(elapsedMs));
         String state;
         if (swRunning) {
-            state = "측정 중";
+            state = getString(R.string.state_measuring);
         } else if (elapsedMs > 0) {
-            state = "일시정지";
+            state = getString(R.string.state_paused);
         } else {
-            state = "측정 준비";
+            state = getString(R.string.state_measure_ready);
         }
         ring.setStateText(state);
     }
@@ -673,16 +728,7 @@ public class MainActivity extends Activity {
     }
 
     private String formatTotal(long seconds) {
-        long totalMin = Math.max(0L, seconds) / 60L;
-        if (totalMin < 60L) {
-            return totalMin + "분";
-        }
-        long h = totalMin / 60L;
-        long m = totalMin % 60L;
-        if (m == 0L) {
-            return h + "시간";
-        }
-        return h + "시간 " + m + "분";
+        return StudyFormat.formatTotal(this, seconds);
     }
 
     // ---------------------------------------------------------------- report (v0.3)
@@ -825,6 +871,7 @@ public class MainActivity extends Activity {
             } else {
                 renderReportMonth(today);
             }
+            renderSubjectReport();
         } catch (Throwable ignored) {
         }
     }
@@ -842,10 +889,10 @@ public class MainActivity extends Activity {
         int percent = goalSec > 0 ? (int) Math.min(100L, seconds * 100L / goalSec) : 0;
 
         tvDailyTotal.setText(formatTotal(seconds));
-        tvDailySessions.setText(sessions + "회");
+        tvDailySessions.setText(StudyFormat.formatSessions(this, sessions));
         tvDailyPercent.setText(percent + "%");
         tvDailyPercent.setTextColor(getColor(percent >= 100 ? R.color.accent : R.color.text_primary));
-        tvGoalLabel.setText("일일 목표 " + formatTotal(goalSec) + " · " + percent + "%");
+        tvGoalLabel.setText(getString(R.string.daily_goal_format, formatTotal(goalSec), percent));
         progressGoal.setProgress(percent);
         String detail = formatTotal(seconds) + " / " + formatTotal(goalSec);
         if (goalSec > 0 && seconds >= goalSec) {
@@ -855,15 +902,17 @@ public class MainActivity extends Activity {
     }
 
     private String formatDayLabel(Calendar c, Calendar today, boolean isToday) {
-        StringBuilder sb = new StringBuilder();
-        if (c.get(Calendar.YEAR) != today.get(Calendar.YEAR)) {
-            sb.append(c.get(Calendar.YEAR)).append("년 ");
+        String label;
+        try {
+            int pattern = c.get(Calendar.YEAR) != today.get(Calendar.YEAR)
+                    ? R.string.date_pattern_day_year
+                    : R.string.date_pattern_day;
+            label = StudyFormat.formatDate(this, c, pattern);
+            if (isToday) label = label + " · " + getString(R.string.suffix_today);
+        } catch (Throwable t) {
+            label = "";
         }
-        sb.append(c.get(Calendar.MONTH) + 1).append("월 ")
-                .append(c.get(Calendar.DAY_OF_MONTH)).append("일 (")
-                .append(DOW_KOR[c.get(Calendar.DAY_OF_WEEK) - 1]).append(")");
-        if (isToday) sb.append(" · 오늘");
-        return sb.toString();
+        return label;
     }
 
     private void renderReportWeek(Calendar today) {
@@ -895,23 +944,24 @@ public class MainActivity extends Activity {
 
         tvWeeklyTotal.setText(formatTotal(total));
         tvWeeklyAvg.setText(formatTotal(avg));
-        tvWeeklySessions.setText(sessions + "회");
-        weeklyChart.setData(WEEKDAY_LABELS, values, highlight);
+        tvWeeklySessions.setText(StudyFormat.formatSessions(this, sessions));
+        String[] weekdayLabels = getResources().getStringArray(R.array.weekday_labels);
+        weeklyChart.setData(weekdayLabels, values, highlight);
     }
 
     private String formatWeekRange(Calendar mon, Calendar sun, boolean isThisWeek) {
-        StringBuilder sb = new StringBuilder();
-        if (mon.get(Calendar.YEAR) != sun.get(Calendar.YEAR)) {
-            sb.append(mon.get(Calendar.YEAR)).append("년 ");
+        String label;
+        try {
+            boolean sameYear = mon.get(Calendar.YEAR) == sun.get(Calendar.YEAR);
+            int pattern = sameYear ? R.string.date_pattern_month_day : R.string.date_pattern_month_day_year;
+            String start = StudyFormat.formatDate(this, mon, pattern);
+            String end = StudyFormat.formatDate(this, sun, pattern);
+            label = getString(R.string.date_range_format, start, end);
+            if (isThisWeek) label = label + " · " + getString(R.string.suffix_this_week);
+        } catch (Throwable t) {
+            label = "";
         }
-        sb.append(mon.get(Calendar.MONTH) + 1).append("월 ")
-                .append(mon.get(Calendar.DAY_OF_MONTH)).append("일 ~ ");
-        if (mon.get(Calendar.MONTH) != sun.get(Calendar.MONTH)) {
-            sb.append(sun.get(Calendar.MONTH) + 1).append("월 ");
-        }
-        sb.append(sun.get(Calendar.DAY_OF_MONTH)).append("일");
-        if (isThisWeek) sb.append(" · 이번 주");
-        return sb.toString();
+        return label;
     }
 
     private void renderReportMonth(Calendar today) {
@@ -919,7 +969,8 @@ public class MainActivity extends Activity {
         int year = c.get(Calendar.YEAR);
         int month = c.get(Calendar.MONTH);
         boolean isThisMonth = year == today.get(Calendar.YEAR) && month == today.get(Calendar.MONTH);
-        tvRangeLabel.setText(year + "년 " + (month + 1) + "월" + (isThisMonth ? " · 이번 달" : ""));
+        String monthLabel = StudyFormat.formatDate(this, c, R.string.date_pattern_month);
+        tvRangeLabel.setText(monthLabel + (isThisMonth ? " · " + getString(R.string.suffix_this_month) : ""));
 
         int daysInMonth = c.getActualMaximum(Calendar.DAY_OF_MONTH);
         Calendar day = (Calendar) c.clone();
@@ -951,12 +1002,12 @@ public class MainActivity extends Activity {
         long avg = divisor > 0 ? total / divisor : 0L;
 
         tvMonthlyTotal.setText(formatTotal(total));
-        tvMonthlyDays.setText(studyDays + "일");
+        tvMonthlyDays.setText(StudyFormat.formatDays(this, studyDays));
         tvMonthlyAvg.setText(formatTotal(avg));
 
         String[] labels = new String[numWeeks];
         for (int i = 0; i < numWeeks; i++) {
-            labels[i] = (i + 1) + "주";
+            labels[i] = getString(R.string.week_chart_label, i + 1);
         }
         int highlight = -1;
         if (isThisMonth) {
@@ -966,8 +1017,11 @@ public class MainActivity extends Activity {
         monthlyChart.setData(labels, weekTotals, highlight);
 
         if (bestSec > 0L) {
+            Calendar bestCal = (Calendar) c.clone();
+            bestCal.set(Calendar.DAY_OF_MONTH, bestDay);
+            String bestDate = StudyFormat.formatDate(this, bestCal, R.string.date_pattern_month_day);
             tvMonthlyBest.setText(getString(R.string.report_monthly_best_prefix)
-                    + ": " + (month + 1) + "월 " + bestDay + "일 · " + formatTotal(bestSec));
+                    + ": " + bestDate + " · " + formatTotal(bestSec));
         } else {
             tvMonthlyBest.setText(R.string.report_monthly_best_empty);
         }
@@ -996,7 +1050,7 @@ public class MainActivity extends Activity {
             }
             new AlertDialog.Builder(this)
                     .setTitle(R.string.report_goal_dialog_title)
-                    .setSingleChoiceItems(GOAL_OPTIONS_LABEL, checked, (dialog, which) -> {
+                    .setSingleChoiceItems(getResources().getStringArray(R.array.goal_options_labels), checked, (dialog, which) -> {
                         try {
                             if (which >= 0 && which < GOAL_OPTIONS_MIN.length) {
                                 prefs.edit().putInt(KEY_GOAL_MINUTES, GOAL_OPTIONS_MIN[which]).apply();
@@ -1015,12 +1069,449 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---------------------------------------------------------------- subjects (v0.4)
+
+    private void setupSubjects() {
+        try {
+            reloadSubjects();
+            String saved = history.getSelectedSubject();
+            selectedSubjectId = saved;
+            if (!subjectExistsInList(selectedSubjectId)) {
+                selectedSubjectId = StudyHistoryStore.SUBJECT_GENERAL;
+                history.setSelectedSubject(selectedSubjectId);
+            }
+            rebuildSubjectChips();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void reloadSubjects() {
+        try {
+            subjects = history.getSubjects(this);
+        } catch (Throwable t) {
+            subjects = new ArrayList<>();
+        }
+    }
+
+    private boolean subjectExistsInList(String id) {
+        try {
+            for (StudyHistoryStore.Subject sub : subjects) {
+                if (sub.id.equals(id)) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private void rebuildSubjectChips() {
+        try {
+            if (subjectRow == null) return;
+            subjectRow.removeAllViews();
+            for (final StudyHistoryStore.Subject sub : subjects) {
+                TextView chip = makeSubjectChip(sub.name, sub.id.equals(selectedSubjectId));
+                chip.setOnClickListener(v -> {
+                    try {
+                        selectSubject(sub.id);
+                    } catch (Throwable ignored) {
+                    }
+                });
+                if (!sub.builtin) {
+                    chip.setOnLongClickListener(v -> {
+                        try {
+                            showDeleteSubjectDialog(sub);
+                        } catch (Throwable ignored) {
+                        }
+                        return true;
+                    });
+                }
+                subjectRow.addView(chip);
+            }
+            TextView addChip = makeSubjectChip(getString(R.string.subject_add), false);
+            addChip.setTextColor(getColor(R.color.accent));
+            addChip.setOnClickListener(v -> {
+                try {
+                    showAddSubjectDialog();
+                } catch (Throwable ignored) {
+                }
+            });
+            subjectRow.addView(addChip);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private TextView makeSubjectChip(String text, boolean selected) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(13f);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        tv.setBackgroundResource(selected ? R.drawable.bg_chip_selected : R.drawable.bg_chip);
+        tv.setTextColor(getColor(selected ? R.color.accent : R.color.text_secondary));
+        tv.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+        int padH = dp(14);
+        int padV = dp(8);
+        tv.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        tv.setLayoutParams(lp);
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        return tv;
+    }
+
+    private void selectSubject(String id) {
+        try {
+            if (id == null || id.isEmpty()) return;
+            if (!subjectExistsInList(id)) return;
+            selectedSubjectId = id;
+            history.setSelectedSubject(id);
+            rebuildSubjectChips();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showAddSubjectDialog() {
+        try {
+            final EditText input = new EditText(this);
+            input.setHint(R.string.subject_add_hint);
+            input.setSingleLine(true);
+            input.setInputType(InputType.TYPE_CLASS_TEXT);
+            input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
+            input.setTextColor(getColor(R.color.text_primary));
+            input.setHintTextColor(getColor(R.color.text_muted));
+            FrameLayout container = new FrameLayout(this);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = dp(20);
+            lp.rightMargin = dp(20);
+            lp.topMargin = dp(8);
+            container.addView(input, lp);
+
+            final AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle(R.string.subject_add_dialog_title)
+                    .setMessage(R.string.subject_add_dialog_message)
+                    .setView(container)
+                    .setPositiveButton(R.string.subject_add_confirm, null)
+                    .setNegativeButton(R.string.report_cancel, null)
+                    .show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                try {
+                    String name = input.getText() != null ? input.getText().toString().trim() : "";
+                    if (name.isEmpty()) {
+                        Toast.makeText(this, R.string.subject_name_required, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String newId = history.addCustomSubject(this, name);
+                    if (newId == null || newId.isEmpty()) {
+                        Toast.makeText(this, R.string.subject_duplicate, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    reloadSubjects();
+                    selectedSubjectId = newId;
+                    history.setSelectedSubject(newId);
+                    rebuildSubjectChips();
+                    Toast.makeText(this, getString(R.string.subject_added_toast, name), Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showDeleteSubjectDialog(final StudyHistoryStore.Subject sub) {
+        try {
+            if (sub == null || sub.builtin) return;
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.subject_delete_dialog_title)
+                    .setMessage(getString(R.string.subject_delete_message, sub.name))
+                    .setPositiveButton(R.string.subject_delete_confirm, (dialog, which) -> {
+                        try {
+                            boolean ok = history.removeCustomSubject(sub.id);
+                            if (ok) {
+                                Toast.makeText(this, getString(R.string.subject_deleted_toast, sub.name),
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                            reloadSubjects();
+                            if (!subjectExistsInList(selectedSubjectId)) {
+                                selectedSubjectId = StudyHistoryStore.SUBJECT_GENERAL;
+                                history.setSelectedSubject(selectedSubjectId);
+                            }
+                            rebuildSubjectChips();
+                            if (screen == SCREEN_REPORT) refreshReport();
+                            StudyWidgetProvider.updateAllWidgets(this);
+                        } catch (Throwable ignored) {
+                        }
+                    })
+                    .setNegativeButton(R.string.report_cancel, null)
+                    .show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- D-Day (v0.4)
+
+    private void setupDdayBadge() {
+        try {
+            if (tvDdayBadge == null) return;
+            tvDdayBadge.setClickable(true);
+            tvDdayBadge.setFocusable(true);
+            updateDdayBadge();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void updateDdayBadge() {
+        try {
+            if (tvDdayBadge == null) return;
+            String text = StudyFormat.ddayBadgeText(this);
+            if (text == null) {
+                tvDdayBadge.setText(R.string.dday_badge_unset);
+                tvDdayBadge.setTextColor(getColor(R.color.text_secondary));
+                tvDdayBadge.setTypeface(null, Typeface.NORMAL);
+            } else {
+                tvDdayBadge.setText(text);
+                tvDdayBadge.setTextColor(getColor(R.color.accent));
+                tvDdayBadge.setTypeface(null, Typeface.BOLD);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showDdayDialog() {
+        try {
+            final SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            final String existingTitle = p.getString(StudyFormat.KEY_DDAY_TITLE, "");
+            final String existingDate = p.getString(StudyFormat.KEY_DDAY_DATE, "");
+            final Calendar[] chosenRef = {StudyFormat.parseDateKey(existingDate)};
+            final boolean hadDday = chosenRef[0] != null;
+
+            View content = getLayoutInflater().inflate(R.layout.dialog_dday, null);
+            final EditText etTitle = content.findViewById(R.id.etDdayTitle);
+            final TextView tvDate = content.findViewById(R.id.tvDdayDate);
+            etTitle.setHint(R.string.dday_title_hint);
+            etTitle.setText(existingTitle != null ? existingTitle : "");
+
+            final Runnable renderDate = () -> {
+                try {
+                    if (chosenRef[0] != null) {
+                        tvDate.setText(StudyFormat.formatDate(this, chosenRef[0], R.string.date_pattern_month_day_year));
+                        tvDate.setTextColor(getColor(R.color.accent));
+                    } else {
+                        tvDate.setText(R.string.dday_date_unset);
+                        tvDate.setTextColor(getColor(R.color.text_secondary));
+                    }
+                } catch (Throwable ignored) {
+                }
+            };
+            renderDate.run();
+
+            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                    .setTitle(R.string.dday_dialog_title)
+                    .setView(content)
+                    .setPositiveButton(R.string.dday_save, null)
+                    .setNegativeButton(R.string.dday_cancel, null);
+            if (hadDday) {
+                builder.setNeutralButton(R.string.dday_clear, null);
+            }
+            final AlertDialog dialog = builder.show();
+
+            tvDate.setOnClickListener(v -> {
+                try {
+                    Calendar init = chosenRef[0] != null ? chosenRef[0] : Calendar.getInstance();
+                    DatePickerDialog dpd = new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
+                        try {
+                            Calendar picked = Calendar.getInstance();
+                            picked.clear();
+                            picked.set(year, month, dayOfMonth);
+                            chosenRef[0] = picked;
+                            renderDate.run();
+                        } catch (Throwable ignored) {
+                        }
+                    }, init.get(Calendar.YEAR), init.get(Calendar.MONTH), init.get(Calendar.DAY_OF_MONTH));
+                    dpd.show();
+                } catch (Throwable ignored) {
+                }
+            });
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                try {
+                    String title = etTitle.getText() != null ? etTitle.getText().toString().trim() : "";
+                    if (title.isEmpty()) {
+                        Toast.makeText(this, R.string.dday_title_required, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (chosenRef[0] == null) {
+                        Toast.makeText(this, R.string.dday_date_required, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    p.edit()
+                            .putString(StudyFormat.KEY_DDAY_TITLE, title)
+                            .putString(StudyFormat.KEY_DDAY_DATE, StudyFormat.dateKey(chosenRef[0]))
+                            .apply();
+                    Toast.makeText(this, R.string.dday_saved_toast, Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                    updateDdayBadge();
+                    StudyWidgetProvider.updateAllWidgets(this);
+                } catch (Throwable ignored) {
+                }
+            });
+            if (hadDday) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                    try {
+                        p.edit()
+                                .remove(StudyFormat.KEY_DDAY_TITLE)
+                                .remove(StudyFormat.KEY_DDAY_DATE)
+                                .apply();
+                        Toast.makeText(this, R.string.dday_cleared_toast, Toast.LENGTH_SHORT).show();
+                        dialog.dismiss();
+                        updateDdayBadge();
+                        StudyWidgetProvider.updateAllWidgets(this);
+                    } catch (Throwable ignored) {
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- subject report (v0.4)
+
+    private List<String> reportDates() {
+        List<String> list = new ArrayList<>();
+        try {
+            Calendar c = (Calendar) reportCursor.clone();
+            if (reportMode == REP_DAY) {
+                list.add(dateKey(c));
+            } else if (reportMode == REP_WEEK) {
+                Calendar d = mondayOf(c);
+                for (int i = 0; i < 7; i++) {
+                    list.add(dateKey(d));
+                    d.add(Calendar.DAY_OF_MONTH, 1);
+                }
+            } else {
+                Calendar d = (Calendar) c.clone();
+                d.set(Calendar.DAY_OF_MONTH, 1);
+                int days = d.getActualMaximum(Calendar.DAY_OF_MONTH);
+                for (int i = 0; i < days; i++) {
+                    list.add(dateKey(d));
+                    d.add(Calendar.DAY_OF_MONTH, 1);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return list;
+    }
+
+    private void renderSubjectReport() {
+        try {
+            if (subjectReportContainer == null) return;
+            subjectReportContainer.removeAllViews();
+            List<String> dates = reportDates();
+            List<StudyHistoryStore.Subject> list = history.getSubjects(this);
+            if (list.isEmpty() || dates.isEmpty()) {
+                if (tvSubjectReportEmpty != null) tvSubjectReportEmpty.setVisibility(View.VISIBLE);
+                subjectReportContainer.setVisibility(View.GONE);
+                return;
+            }
+            long total = 0L;
+            long[] per = new long[list.size()];
+            for (String d : dates) {
+                for (int i = 0; i < list.size(); i++) {
+                    long sec = history.getSubjectSeconds(d, list.get(i).id, list);
+                    if (sec > 0L) {
+                        per[i] += sec;
+                        total += sec;
+                    }
+                }
+            }
+            if (total <= 0L) {
+                if (tvSubjectReportEmpty != null) tvSubjectReportEmpty.setVisibility(View.VISIBLE);
+                subjectReportContainer.setVisibility(View.GONE);
+                return;
+            }
+            if (tvSubjectReportEmpty != null) tvSubjectReportEmpty.setVisibility(View.GONE);
+            subjectReportContainer.setVisibility(View.VISIBLE);
+
+            Integer[] order = new Integer[list.size()];
+            for (int i = 0; i < order.length; i++) order[i] = i;
+            Arrays.sort(order, (a, b) -> Long.compare(per[b], per[a]));
+            for (int idx : order) {
+                if (per[idx] <= 0L) continue;
+                addSubjectReportRow(list.get(idx).name, per[idx], total);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void addSubjectReportRow(String name, long sec, long total) {
+        try {
+            int percent = total > 0L ? (int) Math.round(sec * 100.0 / (double) total) : 0;
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.bottomMargin = dp(12);
+            row.setLayoutParams(rowLp);
+
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView tvName = new TextView(this);
+            tvName.setText(name);
+            tvName.setTextColor(getColor(R.color.text_primary));
+            tvName.setTextSize(13f);
+            tvName.setTypeface(null, Typeface.BOLD);
+            tvName.setSingleLine(true);
+            tvName.setEllipsize(TextUtils.TruncateAt.END);
+            line.addView(tvName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView tvTime = new TextView(this);
+            tvTime.setText(formatTotal(sec));
+            tvTime.setTextColor(getColor(R.color.text_secondary));
+            tvTime.setTextSize(12f);
+            tvTime.setPadding(0, 0, dp(10), 0);
+            line.addView(tvTime, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            TextView tvPct = new TextView(this);
+            tvPct.setText(getString(R.string.report_subject_percent, percent));
+            tvPct.setTextColor(getColor(R.color.accent));
+            tvPct.setTextSize(12f);
+            tvPct.setTypeface(null, Typeface.BOLD);
+            tvPct.setGravity(Gravity.END);
+            tvPct.setMinWidth(dp(40));
+            line.addView(tvPct, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            row.addView(line, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setProgress(Math.max(0, Math.min(100, percent)));
+            try {
+                bar.setProgressDrawable(getDrawable(R.drawable.progress_goal));
+            } catch (Throwable ignored) {
+            }
+            LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+            barLp.topMargin = dp(5);
+            row.addView(bar, barLp);
+
+            subjectReportContainer.addView(row);
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ---------------------------------------------------------------- finish alarm
 
     private void notifyFinished(boolean focusDone) {
-        String msg = focusDone
-                ? "집중 완료! 5분 휴식하세요 🎉"
-                : "휴식 끝! 다시 집중해 볼까요?";
+        String msg = getString(focusDone ? R.string.toast_focus_done : R.string.toast_break_done);
         try {
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
         } catch (Throwable ignored) {
@@ -1220,24 +1711,24 @@ public class MainActivity extends Activity {
                     }
                 });
             } else {
-                Toast.makeText(this, "광고를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.toast_ad_loading, Toast.LENGTH_SHORT).show();
                 safeLoadRewarded();
             }
         } catch (Throwable t) {
-            Toast.makeText(this, "광고를 표시할 수 없어요. 잠시 후 다시 눌러 주세요.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_ad_unavailable, Toast.LENGTH_SHORT).show();
         }
     }
 
     private void grantBannerOff() {
         long until = System.currentTimeMillis() + 24L * 60L * 60L * 1000L;
         prefs.edit().putLong(KEY_BANNER_OFF_UNTIL, until).apply();
-        Toast.makeText(this, "보상 획득! 24시간 동안 배너 광고가 꺼집니다.", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, R.string.toast_reward_granted, Toast.LENGTH_LONG).show();
         updateAdUi();
     }
 
     private void turnBannerOn() {
         prefs.edit().putLong(KEY_BANNER_OFF_UNTIL, 0L).apply();
-        Toast.makeText(this, "배너 광고를 다시 켰어요.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.toast_banner_on, Toast.LENGTH_SHORT).show();
         updateAdUi();
     }
 
@@ -1252,10 +1743,8 @@ public class MainActivity extends Activity {
             tvBannerOffInfo.setVisibility(off ? View.VISIBLE : View.GONE);
             if (off) {
                 long mins = Math.max(1L, (until - now) / 60000L);
-                long h = mins / 60L;
-                long m = mins % 60L;
-                String left = (h > 0 ? h + "시간 " : "") + m + "분";
-                tvBannerOffInfo.setText("배너 광고 꺼짐 · 남은 시간 " + left + "\n눌러서 배너 다시 켜기");
+                String left = formatTotal(mins * 60L);
+                tvBannerOffInfo.setText(getString(R.string.banner_off_info, left));
             }
         } catch (Throwable ignored) {
         }
@@ -1284,7 +1773,7 @@ public class MainActivity extends Activity {
                             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                             if (cm != null) {
                                 cm.setPrimaryClip(ClipData.newPlainText("study-timer crash", log));
-                                Toast.makeText(this, "오류 기록을 클립보드에 복사했어요.", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(this, R.string.toast_crash_copied, Toast.LENGTH_SHORT).show();
                             }
                         } catch (Throwable ignored) {
                         }

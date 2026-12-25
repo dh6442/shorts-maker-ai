@@ -8,8 +8,6 @@ import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.View;
 
-import java.util.Locale;
-
 /**
  * 리포트용 막대그래프 (v0.3).
  *
@@ -131,7 +129,7 @@ public class BarChartView extends View {
             int n = Math.min(labels != null ? labels.length : 0,
                     values != null ? values.length : 0);
             if (n <= 0) {
-                canvas.drawText("표시할 기록이 없습니다",
+                canvas.drawText(getContext().getString(R.string.chart_empty_no_data),
                         w / 2f, h / 2f + emptyTextSize * 0.35f, emptyPaint);
                 return;
             }
@@ -149,7 +147,7 @@ public class BarChartView extends View {
                 if (values[i] > max) max = values[i];
             }
             if (max <= 0L) {
-                canvas.drawText("아직 기록이 없어요",
+                canvas.drawText(getContext().getString(R.string.chart_empty_no_records),
                         w / 2f, h / 2f + emptyTextSize * 0.35f, emptyPaint);
                 return;
             }
@@ -212,16 +210,17 @@ public class BarChartView extends View {
         }
     }
 
-    /** 막대 위에 들어가는 짧은 시간 표기: "25분", "1시간", "1.5시간". */
-    static String formatCompact(long seconds) {
+    /** 막대 위에 들어가는 짧은 시간 표기: "25 min", "1 h", "1.5 h" (한국어: "25분", "1시간", "1.5시간"). */
+    String formatCompact(long seconds) {
         try {
+            Context c = getContext();
             long mins = Math.max(0L, seconds) / 60L;
-            if (mins <= 0L) return "1분";
-            if (mins < 60L) return mins + "분";
+            if (mins <= 0L) return c.getString(R.string.unit_min, 1);
+            if (mins < 60L) return c.getString(R.string.unit_min, (int) mins);
             long h = mins / 60L;
             long m = mins % 60L;
-            if (m == 0L) return h + "시간";
-            return String.format(Locale.US, "%.1f시간", seconds / 3600.0);
+            if (m == 0L) return c.getString(R.string.unit_hour, (int) h);
+            return c.getString(R.string.unit_hour_decimal, seconds / 3600.0);
         } catch (Throwable t) {
             return "";
         }

@@ -1,62 +1,194 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">공부 타이머</string>
-    <string name="app_version">v0.3</string>
-    <string name="app_subtitle">집중에만 집중하세요</string>
+    <!-- Default (English) strings for global release. Korean lives in values-ko/strings.xml. -->
+    <string name="app_name">Study Timer</string>
+    <string name="app_version">v0.4</string>
+    <string name="app_subtitle">Focus on what matters</string>
 
-    <string name="today_total_label">오늘 순공</string>
-    <string name="today_sessions_label">완료 세션</string>
+    <string name="today_total_label">Today’s focus</string>
+    <string name="today_sessions_label">Completed sessions</string>
 
-    <string name="mode_pomodoro">뽀모도로</string>
-    <string name="mode_stopwatch">자유 스톱워치</string>
+    <string name="mode_pomodoro">Pomodoro</string>
+    <string name="mode_stopwatch">Free stopwatch</string>
 
-    <string name="preset_25">25분</string>
-    <string name="preset_50">50분</string>
-    <string name="preset_90">90분</string>
+    <string name="preset_25">25 min</string>
+    <string name="preset_50">50 min</string>
+    <string name="preset_90">90 min</string>
 
-    <string name="btn_start">시작</string>
-    <string name="btn_pause">일시정지</string>
-    <string name="btn_reset">초기화</string>
-    <string name="skip_break">휴식 건너뛰기</string>
+    <string name="btn_start">Start</string>
+    <string name="btn_pause">Pause</string>
+    <string name="btn_reset">Reset</string>
+    <string name="skip_break">Skip break</string>
 
-    <string name="keep_screen_title">화면 꺼짐 방지</string>
-    <string name="keep_screen_desc">타이머 실행 중 화면을 켜 둡니다</string>
+    <string name="keep_screen_title">Keep screen on</string>
+    <string name="keep_screen_desc">Keeps the screen awake while the timer runs</string>
 
-    <string name="reward_banner_off">🎬 광고 보고 24시간 배너 끄기</string>
+    <string name="reward_banner_off">🎬 Watch an ad to hide banners for 24h</string>
 
-    <string name="ad_frame_desc">광고 배너 영역</string>
+    <string name="ad_frame_desc">Ad banner area</string>
 
-    <!-- v0.3: 리포트 -->
-    <string name="main_tab_timer">타이머</string>
-    <string name="main_tab_report">리포트</string>
+    <!-- v0.3: report -->
+    <string name="main_tab_timer">Timer</string>
+    <string name="main_tab_report">Report</string>
 
-    <string name="report_day">일간</string>
-    <string name="report_week">주간</string>
-    <string name="report_month">월간</string>
+    <string name="report_day">Day</string>
+    <string name="report_week">Week</string>
+    <string name="report_month">Month</string>
 
     <string name="report_prev">‹</string>
     <string name="report_next">›</string>
-    <string name="report_today">오늘</string>
+    <string name="report_today">Today</string>
 
-    <string name="report_total_label">총 순공시간</string>
-    <string name="report_sessions_label">완료 세션</string>
-    <string name="report_avg_label">일평균</string>
-    <string name="report_percent_label">목표 달성률</string>
-    <string name="report_study_days_label">공부한 일수</string>
+    <string name="report_total_label">Total focus time</string>
+    <string name="report_sessions_label">Completed sessions</string>
+    <string name="report_avg_label">Daily average</string>
+    <string name="report_percent_label">Goal achieved</string>
+    <string name="report_study_days_label">Study days</string>
 
-    <string name="report_goal_edit">목표 변경</string>
-    <string name="report_goal_dialog_title">일일 목표 시간</string>
-    <string name="report_goal_done">목표 달성! 🎉</string>
-    <string name="report_cancel">취소</string>
+    <string name="report_goal_edit">Change goal</string>
+    <string name="report_goal_dialog_title">Daily goal</string>
+    <string name="report_goal_done">Goal reached! 🎉</string>
+    <string name="report_cancel">Cancel</string>
 
-    <string name="report_weekly_chart_title">요일별 공부 시간</string>
-    <string name="report_monthly_chart_title">주차별 공부 시간 (1주~6주)</string>
-    <string name="report_monthly_best_prefix">최고 기록</string>
-    <string name="report_monthly_best_empty">아직 이 달의 기록이 없어요</string>
+    <string name="report_weekly_chart_title">Study time by weekday</string>
+    <string name="report_monthly_chart_title">Study time by week (Weeks 1–6)</string>
+    <string name="report_monthly_best_prefix">Best</string>
+    <string name="report_monthly_best_empty">No records for this month yet</string>
 
-    <string name="crash_notice">⚠ 지난 실행 오류 기록 보기</string>
-    <string name="crash_dialog_title">지난 실행 오류</string>
-    <string name="crash_copy">복사</string>
-    <string name="crash_clear">기록 삭제</string>
-    <string name="crash_close">닫기</string>
+    <!-- v0.4: units & formats -->
+    <string name="unit_min">%1$d min</string>
+    <string name="unit_hour">%1$d h</string>
+    <string name="unit_hour_min">%1$d h %2$d min</string>
+    <string name="unit_hour_decimal">%1$.1f h</string>
+    <string name="unit_min_zero">0 min</string>
+    <string name="unit_days_zero">0 days</string>
+    <string name="unit_sessions_zero">0 sessions</string>
+
+    <plurals name="sessions_count">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+
+    <string name="placeholder_phase">Focus · 25 min</string>
+    <string name="placeholder_daily_goal">Daily goal 2 h</string>
+    <string name="placeholder_goal_detail">0 min / 2 h</string>
+
+    <string name="phase_break">Break · %1$d min</string>
+    <string name="phase_focus">Focus · %1$d min</string>
+    <string name="phase_stopwatch">Free stopwatch · tracking focus time</string>
+
+    <string name="state_break_running">On break</string>
+    <string name="state_focus_running">Focusing</string>
+    <string name="state_break_ready">Break ready</string>
+    <string name="state_focus_ready">Ready to focus</string>
+    <string name="state_paused">Paused</string>
+    <string name="state_measuring">Measuring</string>
+    <string name="state_measure_ready">Ready to measure</string>
+    <string name="state_ready">Ready</string>
+
+    <string name="daily_goal_format">Daily goal %1$s · %2$d%%</string>
+
+    <string-array name="goal_options_labels">
+        <item>30 minutes</item>
+        <item>1 hour</item>
+        <item>1 hour 30 minutes</item>
+        <item>2 hours</item>
+        <item>3 hours</item>
+        <item>4 hours</item>
+        <item>5 hours</item>
+    </string-array>
+
+    <string-array name="weekday_labels">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+
+    <!-- Date patterns -->
+    <string name="date_pattern_day">MMM d (EEE)</string>
+    <string name="date_pattern_day_year">MMM d, yyyy (EEE)</string>
+    <string name="date_pattern_month_day">MMM d</string>
+    <string name="date_pattern_month_day_year">MMM d, yyyy</string>
+    <string name="date_pattern_month">MMMM yyyy</string>
+    <string name="date_range_format">%1$s – %2$s</string>
+    <string name="suffix_today">Today</string>
+    <string name="suffix_this_week">This week</string>
+    <string name="suffix_this_month">This month</string>
+    <string name="week_chart_label">W%1$d</string>
+
+    <string name="chart_empty_no_data">No records to display</string>
+    <string name="chart_empty_no_records">No records yet</string>
+
+    <!-- Toasts & ads -->
+    <string name="toast_focus_done">Focus complete! Take a 5-minute break 🎉</string>
+    <string name="toast_break_done">Break’s over! Ready to focus again?</string>
+    <string name="toast_ad_loading">Loading the ad. Please try again in a moment.</string>
+    <string name="toast_ad_unavailable">Couldn’t show the ad. Please try again in a moment.</string>
+    <string name="toast_reward_granted">Reward earned! Banner ads are off for 24 hours.</string>
+    <string name="toast_banner_on">Banner ads are back on.</string>
+    <string name="banner_off_info">Banner ads off · %1$s left\nTap to turn banners back on</string>
+    <string name="toast_crash_copied">Crash log copied to clipboard.</string>
+
+    <!-- Crash trace -->
+    <string name="crash_notice">⚠ View last crash log</string>
+    <string name="crash_dialog_title">Last crash</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_clear">Clear log</string>
+    <string name="crash_close">Close</string>
+
+    <!-- v0.4: subjects -->
+    <string name="subject_general">General</string>
+    <string name="subject_english">English</string>
+    <string name="subject_cert">Certification</string>
+    <string name="subject_reading">Reading</string>
+    <string name="subject_coding">Coding</string>
+    <string name="subject_add">+ Add</string>
+    <string name="subject_add_dialog_title">Add subject</string>
+    <string name="subject_add_dialog_message">Long-press a custom subject to delete it.</string>
+    <string name="subject_add_hint">Subject name</string>
+    <string name="subject_add_confirm">Add</string>
+    <string name="subject_delete_dialog_title">Delete subject</string>
+    <string name="subject_delete_message">Delete “%1$s”? Its study records will move to General.</string>
+    <string name="subject_delete_confirm">Delete</string>
+    <string name="subject_added_toast">“%1$s” added</string>
+    <string name="subject_deleted_toast">“%1$s” deleted</string>
+    <string name="subject_name_required">Please enter a subject name.</string>
+    <string name="subject_duplicate">That subject already exists.</string>
+
+    <string name="report_subject_title">Study time by subject</string>
+    <string name="report_subject_empty">No subject records for this period yet.</string>
+    <string name="report_subject_percent">%1$d%%</string>
+
+    <!-- v0.4: D-Day -->
+    <string name="dday_badge_unset">+ Set D-Day</string>
+    <string name="dday_badge_before">D-%1$d · %2$s</string>
+    <string name="dday_badge_before_no_title">D-%1$d</string>
+    <string name="dday_badge_today">D-Day · %1$s</string>
+    <string name="dday_badge_today_no_title">D-Day</string>
+    <string name="dday_badge_after">D+%1$d · %2$s</string>
+    <string name="dday_badge_after_no_title">D+%1$d</string>
+    <string name="dday_dialog_title">D-Day</string>
+    <string name="dday_title_hint">Title (e.g. final exam)</string>
+    <string name="dday_date_label">Target date</string>
+    <string name="dday_date_unset">Choose a date</string>
+    <string name="dday_save">Save</string>
+    <string name="dday_clear">Clear</string>
+    <string name="dday_cancel">Cancel</string>
+    <string name="dday_title_required">Please enter a title.</string>
+    <string name="dday_date_required">Please choose a target date.</string>
+    <string name="dday_saved_toast">D-Day saved.</string>
+    <string name="dday_cleared_toast">D-Day cleared.</string>
+
+    <!-- v0.4: home screen widget -->
+    <string name="widget_name">Study Timer · Today</string>
+    <string name="widget_description">Today’s focus time and D-Day at a glance</string>
+    <string name="widget_today_label">Today’s focus</string>
 </resources>

@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">공부 타이머</string>
+    <string name="app_version">v0.4</string>
+    <string name="app_subtitle">집중에만 집중하세요</string>
+
+    <string name="today_total_label">오늘 순공</string>
+    <string name="today_sessions_label">완료 세션</string>
+
+    <string name="mode_pomodoro">뽀모도로</string>
+    <string name="mode_stopwatch">자유 스톱워치</string>
+
+    <string name="preset_25">25분</string>
+    <string name="preset_50">50분</string>
+    <string name="preset_90">90분</string>
+
+    <string name="btn_start">시작</string>
+    <string name="btn_pause">일시정지</string>
+    <string name="btn_reset">초기화</string>
+    <string name="skip_break">휴식 건너뛰기</string>
+
+    <string name="keep_screen_title">화면 꺼짐 방지</string>
+    <string name="keep_screen_desc">타이머 실행 중 화면을 켜 둡니다</string>
+
+    <string name="reward_banner_off">🎬 광고 보고 24시간 배너 끄기</string>
+
+    <string name="ad_frame_desc">광고 배너 영역</string>
+
+    <!-- v0.3: 리포트 -->
+    <string name="main_tab_timer">타이머</string>
+    <string name="main_tab_report">리포트</string>
+
+    <string name="report_day">일간</string>
+    <string name="report_week">주간</string>
+    <string name="report_month">월간</string>
+
+    <string name="report_prev">‹</string>
+    <string name="report_next">›</string>
+    <string name="report_today">오늘</string>
+
+    <string name="report_total_label">총 순공시간</string>
+    <string name="report_sessions_label">완료 세션</string>
+    <string name="report_avg_label">일평균</string>
+    <string name="report_percent_label">목표 달성률</string>
+    <string name="report_study_days_label">공부한 일수</string>
+
+    <string name="report_goal_edit">목표 변경</string>
+    <string name="report_goal_dialog_title">일일 목표 시간</string>
+    <string name="report_goal_done">목표 달성! 🎉</string>
+    <string name="report_cancel">취소</string>
+
+    <string name="report_weekly_chart_title">요일별 공부 시간</string>
+    <string name="report_monthly_chart_title">주차별 공부 시간 (1주~6주)</string>
+    <string name="report_monthly_best_prefix">최고 기록</string>
+    <string name="report_monthly_best_empty">아직 이 달의 기록이 없어요</string>
+
+    <!-- v0.4: 단위·형식 -->
+    <string name="unit_min">%1$d분</string>
+    <string name="unit_hour">%1$d시간</string>
+    <string name="unit_hour_min">%1$d시간 %2$d분</string>
+    <string name="unit_hour_decimal">%1$.1f시간</string>
+    <string name="unit_min_zero">0분</string>
+    <string name="unit_days_zero">0일</string>
+    <string name="unit_sessions_zero">0회</string>
+
+    <plurals name="sessions_count">
+        <item quantity="one">%d회</item>
+        <item quantity="other">%d회</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%d일</item>
+        <item quantity="other">%d일</item>
+    </plurals>
+
+    <string name="placeholder_phase">집중 시간 · 25분</string>
+    <string name="placeholder_daily_goal">일일 목표 2시간</string>
+    <string name="placeholder_goal_detail">0분 / 2시간</string>
+
+    <string name="phase_break">휴식 시간 · %1$d분</string>
+    <string name="phase_focus">집중 시간 · %1$d분</string>
+    <string name="phase_stopwatch">자유 스톱워치 · 순공시간 측정</string>
+
+    <string name="state_break_running">휴식 중</string>
+    <string name="state_focus_running">집중 중</string>
+    <string name="state_break_ready">휴식 준비</string>
+    <string name="state_focus_ready">집중 준비</string>
+    <string name="state_paused">일시정지</string>
+    <string name="state_measuring">측정 중</string>
+    <string name="state_measure_ready">측정 준비</string>
+    <string name="state_ready">준비</string>
+
+    <string name="daily_goal_format">일일 목표 %1$s · %2$d%%</string>
+
+    <string-array name="goal_options_labels">
+        <item>30분</item>
+        <item>1시간</item>
+        <item>1시간 30분</item>
+        <item>2시간</item>
+        <item>3시간</item>
+        <item>4시간</item>
+        <item>5시간</item>
+    </string-array>
+
+    <string-array name="weekday_labels">
+        <item>월</item>
+        <item>화</item>
+        <item>수</item>
+        <item>목</item>
+        <item>금</item>
+        <item>토</item>
+        <item>일</item>
+    </string-array>
+
+    <!-- 날짜 형식 -->
+    <string name="date_pattern_day">M월 d일 (EEE)</string>
+    <string name="date_pattern_day_year">yyyy년 M월 d일 (EEE)</string>
+    <string name="date_pattern_month_day">M월 d일</string>
+    <string name="date_pattern_month_day_year">yyyy년 M월 d일</string>
+    <string name="date_pattern_month">yyyy년 M월</string>
+    <string name="date_range_format">%1$s ~ %2$s</string>
+    <string name="suffix_today">오늘</string>
+    <string name="suffix_this_week">이번 주</string>
+    <string name="suffix_this_month">이번 달</string>
+    <string name="week_chart_label">%1$d주</string>
+
+    <string name="chart_empty_no_data">표시할 기록이 없습니다</string>
+    <string name="chart_empty_no_records">아직 기록이 없어요</string>
+
+    <!-- 토스트·광고 -->
+    <string name="toast_focus_done">집중 완료! 5분 휴식하세요 🎉</string>
+    <string name="toast_break_done">휴식 끝! 다시 집중해 볼까요?</string>
+    <string name="toast_ad_loading">광고를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.</string>
+    <string name="toast_ad_unavailable">광고를 표시할 수 없어요. 잠시 후 다시 눌러 주세요.</string>
+    <string name="toast_reward_granted">보상 획득! 24시간 동안 배너 광고가 꺼집니다.</string>
+    <string name="toast_banner_on">배너 광고를 다시 켰어요.</string>
+    <string name="banner_off_info">배너 광고 꺼짐 · 남은 시간 %1$s\n눌러서 배너 다시 켜기</string>
+    <string name="toast_crash_copied">오류 기록을 클립보드에 복사했어요.</string>
+
+    <!-- 크래시 기록 -->
+    <string name="crash_notice">⚠ 지난 실행 오류 기록 보기</string>
+    <string name="crash_dialog_title">지난 실행 오류</string>
+    <string name="crash_copy">복사</string>
+    <string name="crash_clear">기록 삭제</string>
+    <string name="crash_close">닫기</string>
+
+    <!-- v0.4: 과목 -->
+    <string name="subject_general">일반</string>
+    <string name="subject_english">영어</string>
+    <string name="subject_cert">자격증</string>
+    <string name="subject_reading">독서</string>
+    <string name="subject_coding">코딩</string>
+    <string name="subject_add">+ 추가</string>
+    <string name="subject_add_dialog_title">과목 추가</string>
+    <string name="subject_add_dialog_message">사용자 과목을 길게 누르면 삭제할 수 있어요.</string>
+    <string name="subject_add_hint">과목 이름</string>
+    <string name="subject_add_confirm">추가</string>
+    <string name="subject_delete_dialog_title">과목 삭제</string>
+    <string name="subject_delete_message">“%1$s” 과목을 삭제할까요? 기록은 일반으로 옮겨집니다.</string>
+    <string name="subject_delete_confirm">삭제</string>
+    <string name="subject_added_toast">“%1$s” 과목을 추가했어요</string>
+    <string name="subject_deleted_toast">“%1$s” 과목을 삭제했어요</string>
+    <string name="subject_name_required">과목 이름을 입력해 주세요.</string>
+    <string name="subject_duplicate">이미 있는 과목이에요.</string>
+
+    <string name="report_subject_title">과목별 공부 시간</string>
+    <string name="report_subject_empty">이 기간에는 아직 과목별 기록이 없어요.</string>
+    <string name="report_subject_percent">%1$d%%</string>
+
+    <!-- v0.4: D-Day -->
+    <string name="dday_badge_unset">+ D-Day 설정</string>
+    <string name="dday_badge_before">D-%1$d · %2$s</string>
+    <string name="dday_badge_before_no_title">D-%1$d</string>
+    <string name="dday_badge_today">D-Day · %1$s</string>
+    <string name="dday_badge_today_no_title">D-Day</string>
+    <string name="dday_badge_after">D+%1$d · %2$s</string>
+    <string name="dday_badge_after_no_title">D+%1$d</string>
+    <string name="dday_dialog_title">D-Day 설정</string>
+    <string name="dday_title_hint">제목 (예: 기말고사)</string>
+    <string name="dday_date_label">목표 날짜</string>
+    <string name="dday_date_unset">날짜 선택</string>
+    <string name="dday_save">저장</string>
+    <string name="dday_clear">초기화</string>
+    <string name="dday_cancel">취소</string>
+    <string name="dday_title_required">제목을 입력해 주세요.</string>
+    <string name="dday_date_required">목표 날짜를 선택해 주세요.</string>
+    <string name="dday_saved_toast">D-Day를 저장했어요.</string>
+    <string name="dday_cleared_toast">D-Day를 초기화했어요.</string>
+
+    <!-- v0.4: 홈 화면 위젯 -->
+    <string name="widget_name">공부 타이머 · 오늘</string>
+    <string name="widget_description">오늘 순공시간과 D-Day를 한눈에</string>
+    <string name="widget_today_label">오늘 순공</string>
+</resources>
