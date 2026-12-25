@@ -1,14 +1,38 @@
 plugins { id 'com.android.application' }
 
+def admobAppId = project.findProperty('admobAppId') ?: 'ca-app-pub-3940256099942544~3347511713'
+def admobBannerUnitId = project.findProperty('admobBannerUnitId') ?: 'ca-app-pub-3940256099942544/6300978111'
+def admobRewardedUnitId = project.findProperty('admobRewardedUnitId') ?: 'ca-app-pub-3940256099942544/5224354917'
+
 android {
-    namespace 'com.shortsmaker.ai'
+    namespace 'com.dh6442.studytimer'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.shortsmaker.ai'
+        applicationId 'com.dh6442.studytimer'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '0.4'
+        versionCode 1
+        versionName '0.1'
+
+        // AdMob IDs are defined once in gradle.properties and injected here.
+        manifestPlaceholders = [admobAppId: admobAppId]
+        resValue "string", "admob_banner_unit_id", "\"${admobBannerUnitId}\""
+        resValue "string", "admob_rewarded_unit_id", "\"${admobRewardedUnitId}\""
     }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:24.2.0'
 }

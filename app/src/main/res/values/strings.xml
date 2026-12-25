@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">공부 타이머</string>
+    <string name="app_version">v0.1</string>
+    <string name="app_subtitle">집중에만 집중하세요</string>
+
+    <string name="today_total_label">오늘 순공</string>
+    <string name="today_sessions_label">완료 세션</string>
+
+    <string name="mode_pomodoro">뽀모도로</string>
+    <string name="mode_stopwatch">자유 스톱워치</string>
+
+    <string name="preset_25">25분</string>
+    <string name="preset_50">50분</string>
+    <string name="preset_90">90분</string>
+
+    <string name="btn_start">시작</string>
+    <string name="btn_pause">일시정지</string>
+    <string name="btn_reset">초기화</string>
+    <string name="skip_break">휴식 건너뛰기</string>
+
+    <string name="keep_screen_title">화면 꺼짐 방지</string>
+    <string name="keep_screen_desc">타이머 실행 중 화면을 켜 둡니다</string>
+
+    <string name="reward_banner_off">🎬 광고 보고 24시간 배너 끄기</string>
+
+    <string name="ad_frame_desc">광고 배너 영역</string>
+</resources>
