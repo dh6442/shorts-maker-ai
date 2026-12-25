@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">공부 타이머</string>
-    <string name="app_version">v0.4</string>
+    <string name="app_version">v0.5</string>
     <string name="app_subtitle">집중에만 집중하세요</string>
 
     <string name="today_total_label">오늘 순공</string>
@@ -190,4 +190,42 @@
     <string name="widget_name">공부 타이머 · 오늘</string>
     <string name="widget_description">오늘 순공시간과 D-Day를 한눈에</string>
     <string name="widget_today_label">오늘 순공</string>
+
+    <!-- v0.5: 친구 초대(추천 코드 · 72시간 광고 끄기) -->
+    <string name="referral_button">🎁 친구 초대 · 72시간 광고 끄기</string>
+    <string name="referral_dialog_title">🎁 친구 초대 · 72시간 광고 끄기</string>
+    <string name="referral_demo_notice">서버 미연결(데모 모드) — 친구와의 실제 보상 연동은 서버 연결 후 동작합니다.</string>
+    <string name="referral_my_code_label">내 추천 코드</string>
+    <string name="referral_code_loading">불러오는 중…</string>
+    <string name="referral_btn_copy">복사하기</string>
+    <string name="referral_btn_share">공유하기</string>
+    <string name="referral_btn_apply">적용하기</string>
+    <string name="referral_btn_close">닫기</string>
+    <string name="referral_stats_format">추천으로 들어온 친구 %1$d명 · 받은 72시간 보상 %2$d회</string>
+    <string name="referral_friend_code_label">친구 코드 입력</string>
+    <string name="referral_code_hint">6~8자리 코드</string>
+    <string name="referral_hint_none">친구의 추천 코드를 입력하고 첫 집중 1세션을 완료하면 나와 친구 모두 72시간 광고가 꺼집니다!</string>
+    <string name="referral_status_pending">첫 집중 1세션을 완료하면 나와 친구 모두 72시간 광고가 꺼집니다!</string>
+    <string name="referral_status_completed">완료! 나와 친구 모두 72시간 광고 끄기가 적용됐어요.</string>
+    <string name="referral_status_claimed_code_format">입력한 코드: %1$s</string>
+    <string name="referral_toast_copied">추천 코드를 복사했어요.</string>
+    <string name="referral_share_title">추천 코드 공유</string>
+    <string name="referral_share_text">공부 타이머 같이 써요! 내 추천 코드 %1$s을 입력하고 첫 집중 1세션을 완료하면 나와 친구 모두 72시간 광고가 꺼져요.</string>
+    <string name="referral_toast_claimed_pending">코드를 적용했어요! 첫 집중 1세션을 완료하면 72시간 광고가 꺼집니다.</string>
+    <string name="referral_toast_reward_granted">🎉 추천 보상! 나와 친구 모두 72시간 광고가 꺼졌어요.</string>
+    <string name="referral_toast_referrer_reward">🎉 추천한 친구가 첫 세션을 완료했어요! 72시간 광고 끄기가 추가됐어요.</string>
+    <string name="referral_toast_demo_reward">데모: 72시간 광고 끄기가 로컬로 적용됐어요.</string>
+    <string name="referral_err_invalid">6~8자리 추천 코드(영문·숫자)를 입력해 주세요.</string>
+    <string name="referral_err_self">자신의 추천 코드는 입력할 수 없어요.</string>
+    <string name="referral_err_already">이미 추천 코드를 입력했어요.</string>
+    <string name="referral_err_not_found">존재하지 않는 추천 코드예요.</string>
+    <string name="referral_err_network">서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="referral_err_unknown">문제가 발생했어요. 다시 시도해 주세요.</string>
+
+    <!-- v0.5: 개발자 응원하기(쿠팡 파트너스) -->
+    <string name="support_dev_button">☕ 개발자 응원하기</string>
+    <string name="affiliate_notice">쿠팡 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다.</string>
+    <string name="support_dev_thanks_toast">개발자 응원 감사합니다! ☕</string>
+    <string name="support_dev_not_ready_toast">곧 쿠팡 파트너스 링크가 연결될 예정이에요! (현재 테스트 모드)</string>
+    <string name="support_dev_open_failed">브라우저를 열 수 없어요.</string>
 </resources>

@@ -6,12 +6,14 @@ import android.app.DatePickerDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -62,7 +64,7 @@ public class MainActivity extends Activity {
     private static final int[] PRESETS = {25, 50, 90};
     private static final int BREAK_SECONDS = 5 * 60;
 
-    private static final String PREFS = "study_timer";
+    static final String PREFS = "study_timer";
     private static final String KEY_MODE = "mode";
     private static final String KEY_PRESET = "preset_index";
     private static final String KEY_KEEP_ON = "keep_screen_on";
@@ -124,6 +126,14 @@ public class MainActivity extends Activity {
     private TextView tvSubjectReportEmpty;
     private List<StudyHistoryStore.Subject> subjects = new ArrayList<>();
     private String selectedSubjectId = StudyHistoryStore.SUBJECT_GENERAL;
+
+    // v0.5: referral (invite friends · 72h ad-free) + support developer
+    private TextView btnReferral;
+    private TextView btnSupportDev;
+    private TextView tvAffiliateNotice;
+    private ReferralManager referral;
+    private AlertDialog referralDialog;
+    private Runnable referralDialogRefresher;
 
     // Report views (v0.3)
     private TextView mainTabTimer;
@@ -191,6 +201,7 @@ public class MainActivity extends Activity {
         history = new StudyHistoryStore(this);
         // v0.2의 오늘 하루치 기록(stat_date/stat_seconds/stat_sessions)을 날짜별 저장소로 1회 이관
         history.migrateFromLegacy(prefs);
+        setupReferral();
         bindViews();
         try {
             applyInsets();
@@ -222,6 +233,11 @@ public class MainActivity extends Activity {
         try {
             updateDdayBadge();
             StudyWidgetProvider.updateAllWidgets(this);
+        } catch (Throwable ignored) {
+        }
+        // v0.5: poll the referral server for new friend rewards / claim status.
+        try {
+            if (referral != null) referral.sync(false);
         } catch (Throwable ignored) {
         }
     }
@@ -281,6 +297,11 @@ public class MainActivity extends Activity {
         subjectRow = findViewById(R.id.subjectRow);
         subjectReportContainer = findViewById(R.id.subjectReportContainer);
         tvSubjectReportEmpty = findViewById(R.id.tvSubjectReportEmpty);
+
+        // v0.5 views
+        btnReferral = findViewById(R.id.btnReferral);
+        btnSupportDev = findViewById(R.id.btnSupportDev);
+        tvAffiliateNotice = findViewById(R.id.tvAffiliateNotice);
 
         // v0.3 report views
         mainTabTimer = findViewById(R.id.mainTabTimer);
@@ -397,6 +418,24 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        // v0.5: invite friends (referral) & support developer
+        if (btnReferral != null) {
+            btnReferral.setOnClickListener(v -> {
+                try {
+                    showReferralDialog();
+                } catch (Throwable ignored) {
+                }
+            });
+        }
+        if (btnSupportDev != null) {
+            btnSupportDev.setOnClickListener(v -> {
+                try {
+                    onSupportDevClicked();
+                } catch (Throwable ignored) {
+                }
+            });
+        }
     }
 
     // ---------------------------------------------------------------- timer logic
@@ -502,6 +541,7 @@ public class MainActivity extends Activity {
         } else {
             if (!swRunning) return;
             pauseStopwatch();
+            if (swAccumMs >= 60_000L) notifyFocusSessionCompleted();
         }
         handler.removeCallbacks(ticker);
         updateKeepScreenOn();
@@ -534,6 +574,7 @@ public class MainActivity extends Activity {
             if (swRunning) pauseStopwatch();
             if (swAccumMs >= 60_000L) {
                 addSession();
+                notifyFocusSessionCompleted();
             }
             swAccumMs = 0L;
         }
@@ -551,6 +592,8 @@ public class MainActivity extends Activity {
             phaseBreak = true;
             pomoRemainingMs = BREAK_SECONDS * 1000L;
             notifyFinished(true);
+            // v0.5: a completed focus session is the "first session" trigger for referral rewards.
+            notifyFocusSessionCompleted();
         } else {
             phaseBreak = false;
             pomoRemainingMs = presetSeconds() * 1000L;
@@ -1504,6 +1547,255 @@ public class MainActivity extends Activity {
             row.addView(bar, barLp);
 
             subjectReportContainer.addView(row);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- referral (v0.5)
+
+    private void setupReferral() {
+        try {
+            referral = new ReferralManager(getApplicationContext());
+            referral.setListener(new ReferralManager.Listener() {
+                @Override
+                public void onReferralRewardApplied(long untilMs, boolean fromOwnClaim) {
+                    try {
+                        updateAdUi();
+                        int msg;
+                        if (!referral.isServerConfigured()) {
+                            msg = R.string.referral_toast_demo_reward;
+                        } else if (fromOwnClaim) {
+                            msg = R.string.referral_toast_reward_granted;
+                        } else {
+                            msg = R.string.referral_toast_referrer_reward;
+                        }
+                        Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();
+                    } catch (Throwable ignored) {
+                    }
+                }
+
+                @Override
+                public void onReferralStateChanged() {
+                    try {
+                        refreshReferralDialog();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void notifyFocusSessionCompleted() {
+        try {
+            if (referral != null) referral.onFocusSessionCompleted();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showReferralDialog() {
+        try {
+            final View content = getLayoutInflater().inflate(R.layout.dialog_referral, null);
+            final TextView tvDemo = content.findViewById(R.id.tvReferralDemoNotice);
+            final TextView tvMyCode = content.findViewById(R.id.tvMyCode);
+            final TextView btnCopy = content.findViewById(R.id.btnCopyCode);
+            final TextView btnShare = content.findViewById(R.id.btnShareCode);
+            final TextView tvStats = content.findViewById(R.id.tvMyStats);
+            final EditText etCode = content.findViewById(R.id.etFriendCode);
+            final TextView btnApply = content.findViewById(R.id.btnClaimCode);
+            final TextView tvStatus = content.findViewById(R.id.tvClaimStatus);
+
+            tvDemo.setVisibility(referral.isServerConfigured() ? View.GONE : View.VISIBLE);
+
+            referralDialogRefresher = () -> {
+                try {
+                    String code = referral.myCode();
+                    if (code == null || code.isEmpty()) {
+                        tvMyCode.setText(R.string.referral_code_loading);
+                        tvMyCode.setTextColor(getColor(R.color.text_muted));
+                    } else {
+                        tvMyCode.setText(code);
+                        tvMyCode.setTextColor(getColor(R.color.accent));
+                    }
+                    tvStats.setText(getString(R.string.referral_stats_format,
+                            referral.invitedCount(), referral.rewardedCount()));
+
+                    String status = referral.claimStatus();
+                    if (ReferralManager.CLAIM_PENDING.equals(status)) {
+                        tvStatus.setText(R.string.referral_status_pending);
+                        tvStatus.setTextColor(getColor(R.color.accent));
+                    } else if (ReferralManager.CLAIM_COMPLETED.equals(status)) {
+                        tvStatus.setText(R.string.referral_status_completed);
+                        tvStatus.setTextColor(getColor(R.color.accent));
+                    } else {
+                        tvStatus.setText(R.string.referral_hint_none);
+                        tvStatus.setTextColor(getColor(R.color.text_secondary));
+                    }
+
+                    String claimed = referral.claimedCode();
+                    if (claimed != null && !claimed.isEmpty()) {
+                        tvStatus.append("\n" + getString(R.string.referral_status_claimed_code_format, claimed));
+                        etCode.setText(claimed);
+                        etCode.setEnabled(false);
+                        etCode.setAlpha(0.6f);
+                        btnApply.setEnabled(false);
+                        btnApply.setAlpha(0.4f);
+                    } else {
+                        etCode.setEnabled(true);
+                        etCode.setAlpha(1f);
+                        btnApply.setEnabled(true);
+                        btnApply.setAlpha(1f);
+                    }
+                } catch (Throwable ignored) {
+                }
+            };
+            referralDialogRefresher.run();
+
+            btnCopy.setOnClickListener(v -> {
+                try {
+                    copyReferralCode();
+                } catch (Throwable ignored) {
+                }
+            });
+            btnShare.setOnClickListener(v -> {
+                try {
+                    shareReferralCode();
+                } catch (Throwable ignored) {
+                }
+            });
+            btnApply.setOnClickListener(v -> {
+                try {
+                    applyReferralCode(etCode, btnApply);
+                } catch (Throwable ignored) {
+                }
+            });
+
+            AlertDialog dialog = new AlertDialog.Builder(this)
+                    .setTitle(R.string.referral_dialog_title)
+                    .setView(content)
+                    .setNegativeButton(R.string.referral_btn_close, null)
+                    .show();
+            referralDialog = dialog;
+            dialog.setOnDismissListener(d -> {
+                referralDialog = null;
+                referralDialogRefresher = null;
+            });
+            // Refresh codes/counts from the server when connected (no-op in demo mode).
+            try {
+                referral.sync(true);
+            } catch (Throwable ignored) {
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void refreshReferralDialog() {
+        try {
+            Runnable r = referralDialogRefresher;
+            if (r != null && referralDialog != null && referralDialog.isShowing()) r.run();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void copyReferralCode() {
+        try {
+            String code = referral != null ? referral.myCode() : "";
+            if (code == null || code.isEmpty()) {
+                if (referral != null) referral.sync(true);
+                Toast.makeText(this, R.string.referral_err_network, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("study-timer referral", code));
+                Toast.makeText(this, R.string.referral_toast_copied, Toast.LENGTH_SHORT).show();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void shareReferralCode() {
+        try {
+            String code = referral != null ? referral.myCode() : "";
+            if (code == null || code.isEmpty()) {
+                if (referral != null) referral.sync(true);
+                Toast.makeText(this, R.string.referral_err_network, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, getString(R.string.referral_share_text, code));
+            startActivity(Intent.createChooser(send, getString(R.string.referral_share_title)));
+        } catch (Throwable t) {
+            Toast.makeText(this, R.string.referral_err_unknown, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyReferralCode(final EditText etCode, final TextView btnApply) {
+        try {
+            if (etCode == null || btnApply == null) return;
+            String input = etCode.getText() != null ? etCode.getText().toString() : "";
+            final String normalized = ReferralManager.normalizeCode(input);
+            if (normalized.length() < 6 || normalized.length() > 8) {
+                Toast.makeText(this, R.string.referral_err_invalid, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            btnApply.setEnabled(false);
+            btnApply.setAlpha(0.5f);
+            referral.claim(normalized, new ReferralManager.ClaimCallback() {
+                @Override
+                public void onSuccess() {
+                    try {
+                        Toast.makeText(MainActivity.this, R.string.referral_toast_claimed_pending, Toast.LENGTH_LONG).show();
+                        refreshReferralDialog();
+                    } catch (Throwable ignored) {
+                    }
+                }
+
+                @Override
+                public void onError(String errorCode) {
+                    try {
+                        btnApply.setEnabled(true);
+                        btnApply.setAlpha(1f);
+                        Toast.makeText(MainActivity.this, referralErrorString(errorCode), Toast.LENGTH_SHORT).show();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private int referralErrorString(String errorCode) {
+        if ("invalid_code".equals(errorCode)) return R.string.referral_err_invalid;
+        if ("self_referral".equals(errorCode)) return R.string.referral_err_self;
+        if ("already_claimed".equals(errorCode)) return R.string.referral_err_already;
+        if ("not_found".equals(errorCode)) return R.string.referral_err_not_found;
+        if ("network".equals(errorCode)) return R.string.referral_err_network;
+        return R.string.referral_err_unknown;
+    }
+
+    // ---------------------------------------------------------------- support developer (v0.5)
+
+    private void onSupportDevClicked() {
+        try {
+            String url = "";
+            try {
+                url = getString(R.string.coupang_partners_url);
+            } catch (Throwable ignored) {
+            }
+            url = url == null ? "" : url.trim();
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    startActivity(intent);
+                    Toast.makeText(this, R.string.support_dev_thanks_toast, Toast.LENGTH_SHORT).show();
+                } catch (Throwable t) {
+                    Toast.makeText(this, R.string.support_dev_open_failed, Toast.LENGTH_SHORT).show();
+                }
+            } else {
+                Toast.makeText(this, R.string.support_dev_not_ready_toast, Toast.LENGTH_LONG).show();
+            }
         } catch (Throwable ignored) {
         }
     }

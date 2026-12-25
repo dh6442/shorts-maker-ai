@@ -2,7 +2,7 @@
 <resources>
     <!-- Default (English) strings for global release. Korean lives in values-ko/strings.xml. -->
     <string name="app_name">Study Timer</string>
-    <string name="app_version">v0.4</string>
+    <string name="app_version">v0.5</string>
     <string name="app_subtitle">Focus on what matters</string>
 
     <string name="today_total_label">Today’s focus</string>
@@ -191,4 +191,42 @@
     <string name="widget_name">Study Timer · Today</string>
     <string name="widget_description">Today’s focus time and D-Day at a glance</string>
     <string name="widget_today_label">Today’s focus</string>
+
+    <!-- v0.5: referral (invite friends · 72h ad-free) -->
+    <string name="referral_button">🎁 Invite friends · 72h ad-free</string>
+    <string name="referral_dialog_title">🎁 Invite friends · 72h ad-free</string>
+    <string name="referral_demo_notice">Server not connected (demo mode). Real friend rewards will sync once the server is connected.</string>
+    <string name="referral_my_code_label">My referral code</string>
+    <string name="referral_code_loading">Loading…</string>
+    <string name="referral_btn_copy">Copy</string>
+    <string name="referral_btn_share">Share</string>
+    <string name="referral_btn_apply">Apply</string>
+    <string name="referral_btn_close">Close</string>
+    <string name="referral_stats_format">Friends joined: %1$d · 72h rewards earned: %2$d</string>
+    <string name="referral_friend_code_label">Enter a friend’s code</string>
+    <string name="referral_code_hint">6–8 character code</string>
+    <string name="referral_hint_none">Enter a friend’s code and complete your first focus session — both you and your friend get 72 hours ad-free!</string>
+    <string name="referral_status_pending">Complete your first focus session and both you and your friend get 72 hours ad-free!</string>
+    <string name="referral_status_completed">Done! Both you and your friend got 72 hours ad-free.</string>
+    <string name="referral_status_claimed_code_format">Applied code: %1$s</string>
+    <string name="referral_toast_copied">Referral code copied.</string>
+    <string name="referral_share_title">Share referral code</string>
+    <string name="referral_share_text">Join me on Study Timer! Enter my referral code %1$s and complete your first focus session — we both get 72 hours ad-free.</string>
+    <string name="referral_toast_claimed_pending">Code applied! Complete your first focus session to get 72 hours ad-free.</string>
+    <string name="referral_toast_reward_granted">🎉 Referral reward! Both of you get 72 hours ad-free.</string>
+    <string name="referral_toast_referrer_reward">🎉 A friend completed their first session! 72 hours ad-free added.</string>
+    <string name="referral_toast_demo_reward">Demo: 72 hours ad-free applied locally.</string>
+    <string name="referral_err_invalid">Enter a 6–8 character code (letters and numbers).</string>
+    <string name="referral_err_self">You can’t use your own referral code.</string>
+    <string name="referral_err_already">You’ve already entered a referral code.</string>
+    <string name="referral_err_not_found">That referral code doesn’t exist.</string>
+    <string name="referral_err_network">Couldn’t reach the server. Please try again in a moment.</string>
+    <string name="referral_err_unknown">Something went wrong. Please try again.</string>
+
+    <!-- v0.5: support the developer (Coupang Partners) -->
+    <string name="support_dev_button">☕ Support Developer</string>
+    <string name="affiliate_notice">May earn a small affiliate commission at no extra cost to you.</string>
+    <string name="support_dev_thanks_toast">Thank you for supporting the developer! ☕</string>
+    <string name="support_dev_not_ready_toast">The Coupang Partners link is coming soon! (Test mode for now)</string>
+    <string name="support_dev_open_failed">Couldn’t open the browser.</string>
 </resources>

@@ -3,6 +3,8 @@ plugins { id 'com.android.application' }
 def admobAppId = project.findProperty('admobAppId') ?: 'ca-app-pub-3940256099942544~3347511713'
 def admobBannerUnitId = project.findProperty('admobBannerUnitId') ?: 'ca-app-pub-3940256099942544/6300978111'
 def admobRewardedUnitId = project.findProperty('admobRewardedUnitId') ?: 'ca-app-pub-3940256099942544/5224354917'
+def referralServerUrl = project.findProperty('referralServerUrl') ?: ''
+def coupangPartnersUrl = project.findProperty('coupangPartnersUrl') ?: ''
 
 android {
     namespace 'com.dh6442.studytimer'
@@ -12,13 +14,16 @@ android {
         applicationId 'com.dh6442.studytimer'
         minSdk 23
         targetSdk 35
-        versionCode 4
-        versionName '0.4'
+        versionCode 5
+        versionName '0.5'
 
         // AdMob IDs are defined once in gradle.properties and injected here.
         manifestPlaceholders = [admobAppId: admobAppId]
         resValue "string", "admob_banner_unit_id", "\"${admobBannerUnitId}\""
         resValue "string", "admob_rewarded_unit_id", "\"${admobRewardedUnitId}\""
+        // v0.5: referral server (empty = server-not-connected demo mode) and Coupang Partners URL.
+        resValue "string", "referral_server_url", "\"${referralServerUrl}\""
+        resValue "string", "coupang_partners_url", "\"${coupangPartnersUrl}\""
     }
 
     buildTypes {

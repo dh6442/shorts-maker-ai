@@ -1,4 +1,4 @@
-# ⏱️ 공부 타이머 (Study Timer) v0.4
+# ⏱️ 공부 타이머 (Study Timer) v0.5
 
 정덕현님이 안드로이드 폰에 바로 설치해 써 볼 수 있는 **초간단 공부 타이머 + 리포트** 앱입니다.
 다크/집중 테마 · **영어(기본) / 한국어** 다국어 UI · Google AdMob 테스트 광고(배너 + 보상형)가 들어 있습니다. (v0.4부터 글로벌 출시 대비 기본 리소스는 영어, `values-ko`는 한국어)
@@ -28,6 +28,14 @@
   - 배너 영역(adFrame)에는 **코드에서 만든 AdView**가 들어갑니다. XML로 만든 AdView는 `ads:adSize`/`ads:adUnitId`가 이미 설정된 상태라, 코드에서 `setAdSize()`·`setAdUnitId()`를 다시 부르면 SDK가 `IllegalStateException("The ad size can only be set once on AdView.")`를 던져 앱이 즉시 종료됩니다(v0.1 튕김의 원인).
   - 광고·진동·사운드 같은 부가 기능은 모두 try-catch로 보호되어 실패해도 타이머는 정상 동작합니다.
 - **로컬 크래시 기록**: 처리되지 않은 예외로 앱이 종료되면 스택트레이스를 앱 내부 저장소(`files/last_crash.txt`)에 남기고, 다음 실행 때 화면 맨 아래 조그마한 **"⚠ 지난 실행 오류 기록 보기"** 링크로 확인·복사·삭제할 수 있습니다(정상 화면에서는 보이지 않음).
+- **🎁 친구 초대 · 72시간 광고 끄기 (v0.5)**: 타이머 화면 하단 카드의 `🎁 친구 초대 · 72시간 광고 끄기` 버튼 →
+  - **내 추천 코드**(7자리, `알파벳 32자` 혼동 없는 문자) + `복사하기` / `공유하기(Share Sheet)` + 추천으로 들어온 친구 수·받은 72시간 보상 횟수
+  - **친구 코드 입력** → `적용하기`. 기기당 1회, 본인 코드 불가, 이미 입력했으면 안내
+  - 친구가 코드를 입력한 뒤 **첫 집중 1세션(뽀모도로 집중 1회 완료 또는 스톱워치 1분 이상 측정 후 일시정지/초기화)** 을 완료하면 서버에 완료 신호를 보내 **나와 친구 양쪽에 72시간 광고 스킵**이 적용됩니다(기존 `banner_off_until` 연장 방식)
+  - 앱을 열 때마다(`onResume`) 서버에서 새 보상을 확인해 `banner_off_until`에 자동 반영
+  - 서버: `gradle.properties`의 `referralServerUrl`(현재 Google Apps Script 웹앱으로 배포된 무료 서버) · 비어 있으면 **서버 미연결(데모 모드)** 안내와 함께 로컬 데모/테스트 동작
+  - 서버 소스·API·배포 안내: `referral-server/` (`Code.gs` Apps Script용, `server.py` 자체 호스팅용, 테스트 포함)
+- **☕ 개발자 응원하기 (v0.5)**: 하단 카드 버튼. `gradle.properties`의 `coupangPartnersUrl`이 `http(s)` URL이면 외부 브라우저로 열고 감사 토스트, 비어 있으면 "곧 쿠팡 파트너스 링크가 연결될 예정이에요! (현재 테스트 모드)" 안내. 버튼 아래에 쿠팡 파트너스 규정 준수 문구("쿠팡 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다." / EN: "May earn a small affiliate commission at no extra cost to you.")를 항상 표시
 
 ## AdMob ID 바꾸는 방법 (한 곳만 수정)
 
@@ -37,6 +45,8 @@
 admobAppId=ca-app-pub-3940256099942544~3347511713
 admobBannerUnitId=ca-app-pub-3940256099942544/6300978111
 admobRewardedUnitId=ca-app-pub-3940256099942544/5224354917
+referralServerUrl=https://script.google.com/macros/s/AKfycbwSnBpNAsTTzmqICa2MV7trAYRnPcQ09Lfc8BQANtffw2bVxHxnJJcaFNYvRI28uoFCOw/exec
+coupangPartnersUrl=
 ```
 
 1. [AdMob 콘솔](https://admob.google.com)에서 앱을 등록하고 **앱 ID**(`~` 포함)와 **배너 광고 단위 ID**, **보상형 광고 단위 ID**(`/` 포함)를 발급받습니다.
@@ -51,12 +61,22 @@ admobRewardedUnitId=ca-app-pub-3940256099942544/5224354917
 
 - 로컬: Android SDK + JDK 17 + Gradle 8.9 이상에서 `gradle assembleDebug`
 - GitHub Actions: `.github/workflows/build.yml` (push to `main` 또는 수동 실행 `workflow_dispatch`)
-  - 결과물: `app/build/outputs/apk/debug/app-debug.apk` → 아티팩트 `study-timer-v0.4-debug-apk`
+  - 결과물: `app/build/outputs/apk/debug/app-debug.apk` → 아티팩트 `study-timer-v0.5-debug-apk`
 
 ## 설치
 
 1. 폰에서 APK를 엽니다. (출처를 알 수 없는 앱 설치 허용 필요)
 2. 앱 이름: **공부 타이머** · 패키지: `com.dh6442.studytimer`
+
+## v0.5 기준
+
+- `versionName 0.5` / `versionCode 5`
+- **v0.4 → v0.5 추가: 추천 코드(72시간 광고 스킵)·개발자 응원하기**
+  - 신규 `ReferralManager`: 기기 익명 ID(`sha256(ANDROID_ID)` 32자리, 불가 시 설치 UUID 해시), `issue`/`claim`/`complete`/`status` HTTP 호출(`HttpURLConnection`, Apps Script 302 리다이렉트 수동 처리), SharedPreferences 상태(`referral_*`), 72h `banner_off_until` 연장, 로컬 데모 모드.
+  - `MainActivity`: 하단 카드 `btnReferral`(친구 초대 다이얼로그 `dialog_referral.xml`)·`btnSupportDev`(외부 브라우저 `ACTION_VIEW`)·`tvAffiliateNotice`. 추천 보상은 뽀모도로 집중 완료·스톱워치 1분 이상 측정 완료 시 `onFocusSessionCompleted()`로 확정.
+  - `gradle.properties`: `referralServerUrl`(배포된 Apps Script 웹앱 URL), `coupangPartnersUrl`(비어 있음) → `app/build.gradle`에서 `@string/referral_server_url`, `@string/coupang_partners_url`로 주입.
+  - 다국어: EN/KO 각각 문자열 161키(동일 키 셋), `referral_*` 26키 + `support_dev_*`/`affiliate_notice` 5키 추가.
+  - `referral-server/`: `Code.gs`(Google Apps Script 웹앱, Script Properties 저장), `server.py`(stdlib 자체 호스팅용 REST·action 겸용), `test_server.py`(12 테스트), `README_KO.md`.
 
 ## v0.4 기준
 
