@@ -614,7 +614,7 @@ public class MainActivity extends Activity {
     private void loadBanner() {
         if (adView == null) return;
         View frame = findViewById(R.id.adFrame);
-        int widthPx = frame.getWidth();
+        int widthPx = frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight();
         if (widthPx <= 0) {
             widthPx = getResources().getDisplayMetrics().widthPixels - dp(16);
         }
