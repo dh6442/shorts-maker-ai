@@ -39,6 +39,19 @@ var ContentService = {
     return { text: s, mime: null, setMimeType: function (m) { this.mime = m; return this; } };
   }
 };
+var HtmlService = {
+  XFrameOptionsMode: { DEFAULT: 'DEFAULT', ALLOWALL: 'ALLOWALL' },
+  createHtmlOutputFromFile: function (name) {
+    return {
+      fileName: name,
+      title: null,
+      meta: {},
+      setTitle: function (t) { this.title = t; return this; },
+      addMetaTag: function (n, c) { this.meta[n] = c; return this; },
+      setXFrameOptionsMode: function (m) { this.xframe = m; return this; }
+    };
+  }
+};
 function __call(method, params, body) {
   var e = { parameter: params || {} };
   if (body !== undefined) e.postData = { contents: JSON.stringify(body) };
@@ -139,6 +152,20 @@ check('unknown action', unk.ok === false && unk.error === 'not_found');
 var hint = __call('GET', {});
 check('plain get hint', hint.ok === true && hint.service === 'study-timer-referral');
 
+// privacy policy page (?page=privacy)
+var pv = doGet({ parameter: { page: 'privacy' } });
+check('privacy page html output', pv && typeof pv === 'object' && pv.fileName === 'privacy' && typeof pv.setTitle === 'function' && typeof pv.addMetaTag === 'function');
+check('privacy page title', pv.title === '개인정보 처리방침 | 공부 타이머 · Study Timer');
+check('privacy page viewport meta', pv.meta['viewport'] === 'width=device-width, initial-scale=1');
+var pvUp = doGet({ parameter: { page: 'PRIVACY' } });
+check('privacy page case-insensitive', pvUp && pvUp.fileName === 'privacy');
+var pvAction = doGet({ parameter: { page: 'privacy', action: 'health' } });
+check('privacy page wins over action', pvAction && pvAction.fileName === 'privacy');
+var pvPost = doPost({ parameter: { page: 'privacy' } });
+check('privacy page GET only', JSON.parse(pvPost.text).ok === false && JSON.parse(pvPost.text).error === 'not_found');
+var pvOther = __call('GET', { page: 'about' });
+check('unknown page falls back to json hint', pvOther.ok === true && pvOther.service === 'study-timer-referral');
+
 // property keys all under st05_ prefix and per-record size small
 var keys = Object.keys(__props);
 check('keys prefixed', keys.length > 0 && keys.every(function (k) { return k.indexOf('st05_') === 0; }));
@@ -154,6 +181,14 @@ ctx.eval(MOCKS)
 ctx.eval(open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'Code.gs'), encoding='utf-8').read())
 raw = ctx.eval(TESTS)
 results = json.loads(raw)
+
+# privacy.html: the file HtmlService serves for ?page=privacy
+privacy_path = __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'privacy.html')
+privacy_html = open(privacy_path, encoding='utf-8').read()
+results.append({'name': 'privacy.html has ko/en policy', 'ok': '개인정보 처리방침' in privacy_html and 'Privacy Policy — Study Timer' in privacy_html and 'dh6442@gmail.com' in privacy_html})
+results.append({'name': 'privacy.html has no scriptlets', 'ok': '<?' not in privacy_html and '?>' not in privacy_html})
+results.append({'name': 'privacy.html has viewport meta', 'ok': 'name="viewport"' in privacy_html})
+
 failed = [r for r in results if not r['ok']]
 for r in results:
     print(('PASS ' if r['ok'] else 'FAIL ') + r['name'])

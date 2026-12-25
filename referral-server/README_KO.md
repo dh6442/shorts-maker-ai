@@ -5,9 +5,10 @@
 | 파일 | 용도 |
 | --- | --- |
 | `Code.gs` | **Google Apps Script 웹앱**용 (현재 배포본 — 무료, 카드 불필요). Script Properties에 저장 |
+| `privacy.html` | Apps Script HTML 파일 `privacy` — `?page=privacy`로 제공되는 공개 개인정보 처리방침 (`downloads/play-store-assets/privacy-policy.html`과 동일) |
 | `server.py` | Python 3 표준 라이브러리만 쓰는 자체 호스팅용 서버 (JSON 파일 저장). 로컬 테스트·다른 호스팅용 |
 | `test_server.py` | `server.py` 단위·HTTP 테스트 12개 |
-| `test_codegs.py` | `Code.gs`를 QuickJS로 실행해 API 29개 케이스 검증 (`pip install quickjs` 필요) |
+| `test_codegs.py` | `Code.gs`를 QuickJS로 실행해 API·`?page=privacy` 39개 케이스 검증 (`pip install quickjs` 필요) |
 
 ## 현재 배포된 서버 (Google Apps Script)
 
@@ -15,6 +16,8 @@
 - 편집 URL: <https://script.google.com/home/projects/1hwa2y6mqjZcK3Mf7Aet0u9GbXciuuuxWUWR8IbXdlOcYK9U0a0U0PGNm/edit>
 - 웹앱 URL(앱에 연결됨):
   `https://script.google.com/macros/s/AKfycbwSnBpNAsTTzmqICa2MV7trAYRnPcQ09Lfc8BQANtffw2bVxHxnJJcaFNYvRI28uoFCOw/exec`
+- 공개 개인정보 처리방침 URL (Play 스토어 등록용):
+  `https://script.google.com/macros/s/AKfycbwSnBpNAsTTzmqICa2MV7trAYRnPcQ09Lfc8BQANtffw2bVxHxnJJcaFNYvRI28uoFCOw/exec?page=privacy`
 - 배포 설정: 실행 주체 **나(dh6442@gmail.com)**, 액세스 권한 **모든 사용자(Anyone)**
 - 데이터 저장: Script Properties (`st05_u_<deviceId>`, `st05_c_<code>`, `st05_l_<deviceId>`)
 - 앱 연결: `study-timer/gradle.properties`의 `referralServerUrl=` 값 → `@string/referral_server_url` → `ReferralManager`
@@ -22,6 +25,7 @@
 ### 코드를 고쳐 다시 배포할 때
 
 1. 위 편집 URL → `Code.gs` 전체를 새 내용으로 교체 → 저장(Ctrl+S)
+   - `privacy.html`이 없으면 Files **+ → HTML**로 이름 `privacy`(확장자 .html 자동) 파일을 만들고 로컬 `privacy.html` 내용을 붙여 저장
 2. **Deploy → Manage deployments → (현재 배포) 연필(Edit) → Version: New version → Deploy**
    - "New deployment"를 새로 만들면 URL이 바뀌므로 반드시 기존 배포를 수정합니다. URL이 바뀌면 `gradle.properties`도 함께 바꾸고 APK를 다시 빌드하세요.
 3. 테스트 데이터 지우기: **Project Settings → Script properties**에서 `st05_`로 시작하는 항목 삭제
@@ -44,8 +48,9 @@
 | 첫 세션 완료 확정 | `POST /referral/complete` | `POST ?action=complete` | `{"deviceId":"..."}` |
 | 내 상태 조회 | `GET /referral/status?deviceId=...` | `GET ?action=status&deviceId=...` | — |
 | 헬스 체크 | `GET /health` | `GET ?action=health` | — |
+| 개인정보 처리방침 페이지 | (해당 없음) | `GET ?page=privacy` | — (HTML) |
 
-응답은 항상 JSON입니다. 성공 `{"ok":true, ...}`, 실패 `{"ok":false, "error":"<code>", "message":"..."}`.
+`?page=privacy`만 HTML(`privacy.html`)을 반환하고, 그 밖의 요청은 항상 JSON입니다. 성공 `{"ok":true, ...}`, 실패 `{"ok":false, "error":"<code>", "message":"..."}`.
 
 ### 상태 응답 예시
 

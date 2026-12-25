@@ -16,6 +16,7 @@
  *   POST ?action=complete  {"deviceId":"..."}
  *   GET  ?action=status&deviceId=...
  *   GET  ?action=health
+ *   GET  ?page=privacy   → public privacy policy HTML page (Play Store listing)
  *
  * Data: one Script Property per user/code/claim under the "st05_" prefix
  * (deviceId is a SHA-256 hash made on the phone — no names, emails or ads IDs).
@@ -43,7 +44,12 @@ function doPost(e) {
 function route_(method, e) {
   var params = (e && e.parameter) || {};
   var action = String(params.action || '').toLowerCase();
+  var page = String(params.page || '').toLowerCase();
   var body = {};
+
+  if (method === 'GET' && page === 'privacy') {
+    return privacyPage_();
+  }
 
   if (method === 'POST') {
     try {
@@ -158,6 +164,12 @@ function json_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+function privacyPage_() {
+  return HtmlService.createHtmlOutputFromFile('privacy')
+    .setTitle('개인정보 처리방침 | 공부 타이머 · Study Timer')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function isValidDevice_(deviceId) {
