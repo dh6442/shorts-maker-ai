@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">공부 타이머</string>
-    <string name="app_version">v0.5</string>
+    <string name="app_version">v0.6</string>
     <string name="app_subtitle">집중에만 집중하세요</string>
 
     <string name="today_total_label">오늘 순공</string>
@@ -228,4 +228,25 @@
     <string name="support_dev_thanks_toast">개발자 응원 감사합니다! ☕</string>
     <string name="support_dev_not_ready_toast">곧 쿠팡 파트너스 링크가 연결될 예정이에요! (현재 테스트 모드)</string>
     <string name="support_dev_open_failed">브라우저를 열 수 없어요.</string>
+
+    <!-- v0.6: 공부 방해금지(무음 모드 + 인터넷 설정 패널) -->
+    <string name="dnd_title">🔕 공부 방해금지</string>
+    <string name="dnd_badge_on">켜짐</string>
+    <string name="dnd_badge_off">꺼짐</string>
+    <string name="dnd_desc_off">켜면 방해 금지 모드로 바뀌고, 와이파이·모바일 데이터를 끌 수 있는 인터넷 창이 바로 열려요.</string>
+    <string name="dnd_desc_on">방해 금지 모드가 켜져 있어요. 알림·전화가 차단됩니다.</string>
+    <string name="dnd_desc_on_priority">우선순위 방해 금지 모드가 켜져 있어요. (이 기기는 완전 차단을 지원하지 않아요)</string>
+    <string name="dnd_permission_title">🔕 공부 방해금지</string>
+    <string name="dnd_permission_message">방해 금지 모드를 켜려면 다음 화면에서 ‘공부 타이머’의 방해 금지 접근 권한을 허용한 뒤 돌아와 주세요.</string>
+    <string name="dnd_permission_open">설정 열기</string>
+    <string name="dnd_permission_cancel">취소</string>
+    <string name="dnd_permission_denied">방해 금지 접근 권한이 허용되지 않아 공부 방해금지를 켜지 않았어요.</string>
+    <string name="dnd_toast_on">🔕 공부 방해금지를 켰어요. 열린 창에서 와이파이·모바일 데이터를 꺼 주세요.</string>
+    <string name="dnd_toast_on_priority">🔕 우선순위 방해 금지 모드를 켰어요. (이 기기는 완전 차단을 지원하지 않아요)</string>
+    <string name="dnd_toast_on_no_network">🔕 공부 방해금지를 켰어요. 와이파이·모바일 데이터는 이미 꺼져 있어요.</string>
+    <string name="dnd_toast_off">🔕 공부 방해금지를 껐어요. 이전 방해 금지 설정으로 되돌렸어요.</string>
+    <string name="dnd_toast_off_no_network">공부 방해금지를 껐어요. 와이파이·모바일 데이터는 아직 꺼져 있어요 — 필요하면 설정 › 인터넷에서 다시 켜세요.</string>
+    <string name="dnd_toast_enable_failed">방해 금지 모드를 켜지 못했어요. 설정의 방해 금지 접근 권한을 확인해 주세요.</string>
+    <string name="dnd_toast_unsupported">이 기기는 방해 금지 모드 제어를 지원하지 않아요.</string>
+    <string name="dnd_toast_settings_failed">설정 화면을 열 수 없어요.</string>
 </resources>

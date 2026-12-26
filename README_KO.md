@@ -1,4 +1,4 @@
-# ⏱️ 공부 타이머 (Study Timer) v0.5
+# ⏱️ 공부 타이머 (Study Timer) v0.6
 
 정덕현님이 안드로이드 폰에 바로 설치해 써 볼 수 있는 **초간단 공부 타이머 + 리포트** 앱입니다.
 다크/집중 테마 · **영어(기본) / 한국어** 다국어 UI · Google AdMob 테스트 광고(배너 + 보상형)가 들어 있습니다. (v0.4부터 글로벌 출시 대비 기본 리소스는 영어, `values-ko`는 한국어)
@@ -36,6 +36,12 @@
   - 서버: `gradle.properties`의 `referralServerUrl`(현재 Google Apps Script 웹앱으로 배포된 무료 서버) · 비어 있으면 **서버 미연결(데모 모드)** 안내와 함께 로컬 데모/테스트 동작
   - 서버 소스·API·배포 안내: `referral-server/` (`Code.gs` Apps Script용, `server.py` 자체 호스팅용, 테스트 포함)
 - **☕ 개발자 응원하기 (v0.5)**: 하단 카드 버튼. `gradle.properties`의 `coupangPartnersUrl`이 `http(s)` URL이면 외부 브라우저로 열고 감사 토스트, 비어 있으면 "곧 쿠팡 파트너스 링크가 연결될 예정이에요! (현재 테스트 모드)" 안내. 버튼 아래에 쿠팡 파트너스 규정 준수 문구("쿠팡 파트너스 활동의 일환으로 일정액의 수수료를 제공받을 수 있습니다." / EN: "May earn a small affiliate commission at no extra cost to you.")를 항상 표시
+- **🔕 공부 방해금지 (v0.6)**: 타이머 화면의 `🔕 공부 방해금지` 토글 카드(오른쪽 `켜짐`/`꺼짐` 배지, 켜면 카드가 초록색으로 강조)
+  - **켜기**: `ACCESS_NOTIFICATION_POLICY`(방해 금지 접근) 권한을 확인하고, 없으면 안내 다이얼로그 → `Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS`로 이동. 돌아왔을 때 권한이 허용되어 있으면 자동으로 방해 금지 모드를 켭니다.
+  - 켤 때 현재 `NotificationManager.getCurrentInterruptionFilter()`를 `SharedPreferences`(`dnd_prev_filter`)에 백업한 뒤 `INTERRUPTION_FILTER_NONE`(전화·알림 완전 차단) → `ALARMS` → 기기 미지원 시 `PRIORITY` 순으로 적용합니다.
+  - **인터넷 패널**: Android 10(API 29)+ 정책상 앱이 와이파이·모바일 데이터를 직접 끌 수 없으므로, 네트워크(Wi-Fi·셀룰러 등)가 연결되어 있으면 켠 직후 `Settings.Panel.ACTION_INTERNET_CONNECTIVITY` 시스템 인터넷 패널을 띄워 한 화면에서 바로 끌 수 있게 합니다. API < 29 또는 패널 미지원 기기는 `Settings.ACTION_WIRELESS_SETTINGS`로 대체합니다.
+  - **끄기**: 백업해 둔 이전 방해 금지 필터로 자동 복원하고, 네트워크가 아직 꺼져 있으면 토스트로 다시 켜는 방법을 안내합니다.
+  - 다국어: `dnd_*` 문자열 19키를 EN/KO에 동일하게 추가.
 
 ## AdMob ID 바꾸는 방법 (한 곳만 수정)
 
@@ -63,7 +69,7 @@ coupangPartnersUrl=
   - 디버그 APK: `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
   - **Play 스토어 릴리스 AAB: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`**
 - GitHub Actions: `.github/workflows/build.yml` (push to `main` 또는 수동 실행 `workflow_dispatch`)
-  - `assembleDebug` + `bundleRelease` 실행 → 아티팩트 `study-timer-v0.5-debug-apk`, `study-timer-v0.5-release-aab`
+  - `assembleDebug` + `bundleRelease` 실행 → 아티팩트 `study-timer-v0.6-debug-apk`, `study-timer-v0.6-release-aab`
 
 ## 릴리스 서명 · Play 스토어 `.aab` 준비
 
@@ -89,6 +95,15 @@ Play 스토어 업로드용 **Android App Bundle(`.aab`)** 은 `release` 빌드 
 
 1. 폰에서 APK를 엽니다. (출처를 알 수 없는 앱 설치 허용 필요)
 2. 앱 이름: **공부 타이머** · 패키지: `com.dh6442.studytimer`
+
+## v0.6 기준
+
+- `versionName 0.6` / `versionCode 6`
+- **v0.5 → v0.6 추가: 🔕 공부 방해금지(무음 자동 전환 + 시스템 인터넷 패널)**
+  - `AndroidManifest.xml`: `ACCESS_NOTIFICATION_POLICY` 권한 추가.
+  - `MainActivity`: 방해 금지 카드(`dndCard`·`tvDndBadge`·`tvDndDesc`)·권한 안내 다이얼로그·`enableDnd`/`applyDndFilter`/`restoreDnd`/`handleDndPendingAction`/`isNetworkAvailable`/`openInternetPanel`/`updateDndUi` 추가. 상태 키는 `study_timer` SharedPreferences의 `dnd_*`.
+  - `activity_main.xml` + `drawable/bg_card_active.xml`·`bg_badge_on.xml`·`bg_badge_off.xml`: 토글 카드와 켜짐/꺼짐 배지.
+  - `values`/`values-ko` 문자열에 `dnd_*` 19키 추가, `app_version`을 v0.6으로 갱신.
 
 ## v0.5 기준
 

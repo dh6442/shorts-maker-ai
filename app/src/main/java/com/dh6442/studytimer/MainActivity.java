@@ -3,6 +3,7 @@ package com.dh6442.studytimer;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -13,6 +14,10 @@ import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,6 +27,7 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -72,6 +78,14 @@ public class MainActivity extends Activity {
     private static final String KEY_BANNER_OFF_UNTIL = "banner_off_until";
     private static final String KEY_GOAL_MINUTES = "daily_goal_minutes";
     private static final int DEFAULT_GOAL_MINUTES = 120;
+
+    // v0.6: study DND (Do Not Disturb filter backup/restore + pending action after settings)
+    private static final String KEY_DND_ACTIVE = "dnd_active";
+    private static final String KEY_DND_PREV_FILTER = "dnd_prev_filter";
+    private static final String KEY_DND_APPLIED_FILTER = "dnd_applied_filter";
+    private static final String KEY_DND_PENDING_ACTION = "dnd_pending_action";
+    private static final String DND_PENDING_ENABLE = "enable";
+    private static final String DND_PENDING_RESTORE = "restore";
 
     // v0.3: top-level screens & report periods
     private static final int SCREEN_TIMER = 0;
@@ -134,6 +148,11 @@ public class MainActivity extends Activity {
     private ReferralManager referral;
     private AlertDialog referralDialog;
     private Runnable referralDialogRefresher;
+
+    // v0.6: study DND toggle
+    private LinearLayout dndCard;
+    private TextView tvDndBadge;
+    private TextView tvDndDesc;
 
     // Report views (v0.3)
     private TextView mainTabTimer;
@@ -226,6 +245,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // v0.6: if the user came back from the Do Not Disturb access screen, apply the action now.
+        try {
+            handleDndPendingAction();
+        } catch (Throwable ignored) {
+        }
         updateUi();
         if (screen == SCREEN_REPORT) refreshReport();
         updateKeepScreenOn();
@@ -302,6 +326,11 @@ public class MainActivity extends Activity {
         btnReferral = findViewById(R.id.btnReferral);
         btnSupportDev = findViewById(R.id.btnSupportDev);
         tvAffiliateNotice = findViewById(R.id.tvAffiliateNotice);
+
+        // v0.6 views
+        dndCard = findViewById(R.id.dndCard);
+        tvDndBadge = findViewById(R.id.tvDndBadge);
+        tvDndDesc = findViewById(R.id.tvDndDesc);
 
         // v0.3 report views
         mainTabTimer = findViewById(R.id.mainTabTimer);
@@ -432,6 +461,16 @@ public class MainActivity extends Activity {
             btnSupportDev.setOnClickListener(v -> {
                 try {
                     onSupportDevClicked();
+                } catch (Throwable ignored) {
+                }
+            });
+        }
+
+        // v0.6: study DND toggle card
+        if (dndCard != null) {
+            dndCard.setOnClickListener(v -> {
+                try {
+                    onDndClicked();
                 } catch (Throwable ignored) {
                 }
             });
@@ -712,6 +751,7 @@ public class MainActivity extends Activity {
 
         updateScreenUi();
         updateAdUi();
+        updateDndUi();
     }
 
     private void styleTab(TextView tab, boolean selected) {
@@ -1797,6 +1837,249 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, R.string.support_dev_not_ready_toast, Toast.LENGTH_LONG).show();
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------- study DND (v0.6)
+
+    private NotificationManager getNotificationManager() {
+        try {
+            return (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private boolean isDndActive() {
+        return prefs != null && prefs.getBoolean(KEY_DND_ACTIVE, false);
+    }
+
+    private void onDndClicked() {
+        NotificationManager nm = getNotificationManager();
+        if (nm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            Toast.makeText(this, R.string.dnd_toast_unsupported, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (isDndActive()) {
+            if (!nm.isNotificationPolicyAccessGranted()) {
+                // Access was revoked while DND was on: ask again so the backed-up filter can be restored.
+                prefs.edit().putString(KEY_DND_PENDING_ACTION, DND_PENDING_RESTORE).apply();
+                showDndPermissionDialog();
+                return;
+            }
+            restoreDnd(nm);
+            return;
+        }
+        if (!nm.isNotificationPolicyAccessGranted()) {
+            prefs.edit().putString(KEY_DND_PENDING_ACTION, DND_PENDING_ENABLE).apply();
+            showDndPermissionDialog();
+            return;
+        }
+        if (enableDnd(nm)) {
+            afterDndEnabled();
+        } else {
+            Toast.makeText(this, R.string.dnd_toast_enable_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Called from onResume: finishes the DND action the user started before visiting system settings. */
+    private void handleDndPendingAction() {
+        if (prefs == null) return;
+        String action = prefs.getString(KEY_DND_PENDING_ACTION, "");
+        if (action == null || action.isEmpty()) return;
+        prefs.edit().remove(KEY_DND_PENDING_ACTION).apply();
+
+        NotificationManager nm = getNotificationManager();
+        if (nm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        if (!nm.isNotificationPolicyAccessGranted()) {
+            if (DND_PENDING_ENABLE.equals(action)) {
+                Toast.makeText(this, R.string.dnd_permission_denied, Toast.LENGTH_SHORT).show();
+            }
+            updateDndUi();
+            return;
+        }
+        if (DND_PENDING_ENABLE.equals(action)) {
+            if (isDndActive()) return;
+            if (enableDnd(nm)) {
+                afterDndEnabled();
+            } else {
+                Toast.makeText(this, R.string.dnd_toast_enable_failed, Toast.LENGTH_LONG).show();
+            }
+        } else if (DND_PENDING_RESTORE.equals(action)) {
+            restoreDnd(nm);
+        }
+    }
+
+    private void showDndPermissionDialog() {
+        try {
+            if (isFinishing()) return;
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.dnd_permission_title)
+                    .setMessage(R.string.dnd_permission_message)
+                    .setPositiveButton(R.string.dnd_permission_open, (d, w) -> {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                        } catch (Throwable t) {
+                            prefs.edit().remove(KEY_DND_PENDING_ACTION).apply();
+                            Toast.makeText(MainActivity.this, R.string.dnd_toast_settings_failed, Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton(R.string.dnd_permission_cancel, (d, w) ->
+                            prefs.edit().remove(KEY_DND_PENDING_ACTION).apply())
+                    .show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Backs up the current interruption filter and switches the device to Do Not Disturb.
+     * Prefers INTERRUPTION_FILTER_NONE (block everything), then ALARMS, and falls back to
+     * INTERRUPTION_FILTER_PRIORITY when the device does not allow the stricter filters.
+     */
+    private boolean enableDnd(NotificationManager nm) {
+        if (nm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+        try {
+            if (!nm.isNotificationPolicyAccessGranted()) return false;
+            int prev = nm.getCurrentInterruptionFilter();
+            if (prev <= 0) prev = NotificationManager.INTERRUPTION_FILTER_ALL;
+            int applied = applyDndFilter(nm);
+            if (applied == 0) return false;
+            prefs.edit()
+                    .putBoolean(KEY_DND_ACTIVE, true)
+                    .putInt(KEY_DND_PREV_FILTER, prev)
+                    .putInt(KEY_DND_APPLIED_FILTER, applied)
+                    .apply();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private int applyDndFilter(NotificationManager nm) {
+        int[] candidates = {
+                NotificationManager.INTERRUPTION_FILTER_NONE,
+                NotificationManager.INTERRUPTION_FILTER_ALARMS,
+                NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        };
+        for (int filter : candidates) {
+            try {
+                nm.setInterruptionFilter(filter);
+                if (nm.getCurrentInterruptionFilter() == filter) return filter;
+            } catch (SecurityException se) {
+                return 0; // policy access was revoked
+            } catch (Throwable ignored) {
+            }
+        }
+        return 0;
+    }
+
+    private void afterDndEnabled() {
+        try {
+            updateDndUi();
+            int applied = prefs.getInt(KEY_DND_APPLIED_FILTER, NotificationManager.INTERRUPTION_FILTER_NONE);
+            boolean fullBlock = applied == NotificationManager.INTERRUPTION_FILTER_NONE
+                    || applied == NotificationManager.INTERRUPTION_FILTER_ALARMS;
+            boolean networkOn = isNetworkAvailable();
+            int msg;
+            if (!fullBlock) {
+                msg = R.string.dnd_toast_on_priority;
+            } else if (!networkOn) {
+                msg = R.string.dnd_toast_on_no_network;
+            } else {
+                msg = R.string.dnd_toast_on;
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            if (networkOn) openInternetPanel();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Restores the interruption filter backed up when Study DND was turned on. */
+    private void restoreDnd(NotificationManager nm) {
+        try {
+            int prev = prefs.getInt(KEY_DND_PREV_FILTER, NotificationManager.INTERRUPTION_FILTER_ALL);
+            if (prev <= 0) prev = NotificationManager.INTERRUPTION_FILTER_ALL;
+            if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                    && nm.isNotificationPolicyAccessGranted()) {
+                nm.setInterruptionFilter(prev);
+            }
+        } catch (Throwable ignored) {
+        }
+        prefs.edit()
+                .putBoolean(KEY_DND_ACTIVE, false)
+                .remove(KEY_DND_PREV_FILTER)
+                .remove(KEY_DND_APPLIED_FILTER)
+                .apply();
+        updateDndUi();
+        boolean networkOn = isNetworkAvailable();
+        Toast.makeText(this,
+                networkOn ? R.string.dnd_toast_off : R.string.dnd_toast_off_no_network,
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void updateDndUi() {
+        try {
+            if (dndCard == null || tvDndBadge == null || tvDndDesc == null) return;
+            boolean active = isDndActive();
+            dndCard.setBackgroundResource(active ? R.drawable.bg_card_active : R.drawable.bg_card);
+            tvDndBadge.setText(active ? R.string.dnd_badge_on : R.string.dnd_badge_off);
+            tvDndBadge.setBackgroundResource(active ? R.drawable.bg_badge_on : R.drawable.bg_badge_off);
+            tvDndBadge.setTextColor(getColor(active ? R.color.on_accent : R.color.text_secondary));
+            if (active) {
+                boolean priorityOnly = prefs.getInt(KEY_DND_APPLIED_FILTER, 0)
+                        == NotificationManager.INTERRUPTION_FILTER_PRIORITY;
+                tvDndDesc.setText(priorityOnly ? R.string.dnd_desc_on_priority : R.string.dnd_desc_on);
+                tvDndDesc.setTextColor(getColor(R.color.accent));
+            } else {
+                tvDndDesc.setText(R.string.dnd_desc_off);
+                tvDndDesc.setTextColor(getColor(R.color.text_muted));
+            }
+            String title = getString(R.string.dnd_title);
+            String badge = getString(active ? R.string.dnd_badge_on : R.string.dnd_badge_off);
+            dndCard.setContentDescription(title + ", " + badge);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** True when the device currently has a Wi-Fi, cellular, ethernet, or VPN network connected. */
+    @SuppressWarnings("deprecation")
+    private boolean isNetworkAvailable() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network net = cm.getActiveNetwork();
+                if (net == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                if (caps == null) return false;
+                return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+            }
+            NetworkInfo info = cm.getActiveNetworkInfo();
+            return info != null && info.isConnected();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Android 10+ does not let apps toggle Wi-Fi/mobile data, so open the system internet panel. */
+    private void openInternetPanel() {
+        try {
+            Intent panel;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                panel = new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+            } else {
+                panel = new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+            }
+            startActivity(panel);
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+            } catch (Throwable t2) {
+                Toast.makeText(this, R.string.dnd_toast_settings_failed, Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
