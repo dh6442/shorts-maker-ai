@@ -68,8 +68,8 @@ coupangPartnersUrl=
 - 로컬: Android SDK + JDK 17 + Gradle 8.9 (Gradle wrapper 포함: `./gradlew`)
   - 디버그 APK: `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
   - **Play 스토어 릴리스 AAB: `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab`**
-- GitHub Actions: `.github/workflows/build.yml` (push to `main` 또는 수동 실행 `workflow_dispatch`)
-  - `assembleDebug` + `bundleRelease` 실행 → 아티팩트 `study-timer-v0.6-debug-apk`, `study-timer-v0.6-release-aab`
+- GitHub Actions: `.github/workflows/build-apk.yml` (`study-timer-v0.1` 브랜치 수동 실행 `workflow_dispatch`)
+  - `assembleDebug` 실행(CI에서는 `app/build.gradle` 훅으로 `bundleRelease`까지 이어짐) → 디버그 APK 아티팩트 `shorts-maker-ai-debug-apk` (워크플로 파일은 권한상 수정할 수 없어 아티팩트 이름은 그대로입니다)
 
 ## 릴리스 서명 · Play 스토어 `.aab` 준비
 
