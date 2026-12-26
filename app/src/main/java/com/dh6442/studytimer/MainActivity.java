@@ -248,6 +248,8 @@ public class MainActivity extends Activity {
         // v0.6: if the user came back from the Do Not Disturb access screen, apply the action now.
         try {
             handleDndPendingAction();
+            // Stop showing ON if the system DND filter was changed outside the app (e.g. after a reboot).
+            reconcileDndState();
         } catch (Throwable ignored) {
         }
         updateUi();
@@ -1908,6 +1910,23 @@ public class MainActivity extends Activity {
         } else if (DND_PENDING_RESTORE.equals(action)) {
             restoreDnd(nm);
         }
+    }
+
+    /** Keeps the saved DND state in sync with the device (for example after a reboot resets the filter). */
+    private void reconcileDndState() {
+        if (!isDndActive()) return;
+        NotificationManager nm = getNotificationManager();
+        if (nm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        if (!nm.isNotificationPolicyAccessGranted()) return;
+        int applied = prefs.getInt(KEY_DND_APPLIED_FILTER, 0);
+        if (applied <= 0) return;
+        if (nm.getCurrentInterruptionFilter() == applied) return;
+        // Someone or something else changed Do Not Disturb; detach so OFF never overwrites their choice.
+        prefs.edit()
+                .putBoolean(KEY_DND_ACTIVE, false)
+                .remove(KEY_DND_PREV_FILTER)
+                .remove(KEY_DND_APPLIED_FILTER)
+                .apply();
     }
 
     private void showDndPermissionDialog() {
